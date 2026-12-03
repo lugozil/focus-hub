@@ -61,19 +61,23 @@ export default function ContactoBPage() {
             </div>
           </div>
         </section>
-        <section className={sectionClass}>
-          <div className="mx-auto max-w-xl rounded-2xl border border-silver-200 bg-white p-6 md:p-8">
-            <h2 className={headingClass}>Comencemos Tu Transformación</h2>
-            <p className="mt-3 text-center text-ink-muted text-sm md:text-base">Da el primer paso hacia una operación comercial más sólida.</p>
-            <div className="mt-6 border-t border-silver-200 pt-5">
+        {/* FORMULARIO: justo debajo del VSL. En móvil: título → formulario → qué verás en la reunión.
+            En escritorio: texto a la izquierda, formulario a la derecha. */}
+        <section id="formulario" className="px-6 py-10 md:py-14 scroll-mt-16">
+          <div className="mx-auto grid max-w-md gap-6 lg:max-w-5xl lg:grid-cols-[1fr_28rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-14">
+            <div className="text-center lg:col-start-1 lg:row-start-1 lg:text-left">
+              <h2 className="text-2xl md:text-3xl font-semibold tracking-[-0.02em] text-ink leading-[1.2]">Comencemos Tu Transformación</h2>
+              <p className="mt-3 text-ink-muted text-sm md:text-base">Da el primer paso hacia una operación comercial más sólida.</p>
+              <p className="mt-4 text-xs text-ink-muted font-medium">{filter[0]}</p>
+              <p className="mt-1 text-xs text-ink-muted">{filter[1]}</p>
+            </div>
+            <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1"><PerformanceApplicationForm /></div>
+            <div className="rounded-2xl border border-silver-200 bg-white p-5 md:p-6 lg:col-start-1 lg:row-start-2 lg:self-start">
               <h3 className="font-semibold text-ink">Durante nuestra reunión:</h3>
               <ul className="mt-3 space-y-3 text-sm text-ink-muted">
                 {meeting.map((item) => <li key={item} className="flex items-start gap-3"><span aria-hidden className="font-semibold text-ink">✓</span>{item}</li>)}
               </ul>
             </div>
-            <div className="mt-6 text-center"><CtaButton ubicacion="Hero, bajo el VSL" /></div>
-            <p className="mt-4 text-xs text-center text-ink-muted font-medium">{filter[0]}</p>
-            <p className="mt-1 text-xs text-center text-ink-muted">{filter[1]}</p>
           </div>
         </section>
         <section className={sectionClass}>
@@ -103,10 +107,6 @@ export default function ContactoBPage() {
             {methodology.map(([title, description], i) => <article key={title} className="rounded-2xl border border-silver-200 bg-white p-5"><span className="text-lg font-medium text-ink-muted">{String(i+1).padStart(2,"0")}</span><h3 className="mt-2 font-semibold text-ink">{title}</h3><p className="mt-2 text-sm text-ink-muted leading-relaxed">{description}</p></article>)}
           </div>
           <div className="mt-6 text-center"><CtaButton ubicacion="Bajo metodología" /></div>
-        </section>
-        <section id="formulario" className="mx-auto max-w-md px-6 py-10 md:py-16 scroll-mt-20">
-          <h2 className={headingClass}>Inicia Tu Aplicación</h2>
-          <div className="mt-6"><PerformanceApplicationForm /></div>
         </section>
         <section className={sectionClass}>
           <h2 className={headingClass}>Preguntas Frecuentes</h2>

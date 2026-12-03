@@ -162,89 +162,9 @@ export default function StudioPage() {
           </div>
         </section>
 
-        {/* ---------- CREATIVE SHOWCASE ---------- */}
-        <section className="mx-auto max-w-6xl px-5 py-12 sm:px-6 md:py-20">
-          <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-2xl font-semibold tracking-tight text-ink md:text-4xl">Diferentes formatos. Un mismo estándar de calidad.</h2>
-            <p className="mt-3 text-ink-muted">Tres disciplinas creativas que se complementan para crear contenido con identidad, coherencia e impacto.</p>
-          </div>
-          <div className="mx-auto mt-8 grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-3">
-            {FORMATS.map((format) => (
-              <div key={format.title} className="flex items-center gap-4 rounded-3xl border border-silver-200 bg-white px-5 py-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] sm:flex-col sm:justify-center sm:py-8 sm:text-center">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-ink text-white sm:h-14 sm:w-14">
-                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d={format.icon} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </span>
-                <h3 className="text-lg font-semibold text-ink">{format.title}</h3>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* ---------- CREATIVE COMPARISON ---------- */}
-        <section className="bg-silver-50 px-5 py-12 sm:px-6 md:py-20">
-          <div className="mx-auto max-w-6xl">
-            <div className="mx-auto max-w-2xl text-center">
-              <h2 className="text-2xl font-semibold tracking-tight text-ink md:text-4xl">Mismo producto. Diferente percepción.</h2>
-              <p className="mt-3 text-ink-muted">Cada decisión creativa influye en la impresión que generamos en un potencial comprador.</p>
-            </div>
-            <StudioComparison />
-          </div>
-        </section>
-
-        {/* ---------- PROBLEM & SOLUTION ---------- */}
-        <section className="mx-auto max-w-6xl px-5 py-12 sm:px-6 md:py-20">
-          <h2 className="text-2xl font-semibold tracking-tight text-ink md:text-4xl">¿Qué está limitando el potencial de tu contenido?</h2>
-          <p className="mt-3 text-ink-muted">Identifica los desafíos que enfrenta tu marca y descubre cómo podemos resolverlos.</p>
-          <p className="mt-2 text-sm text-ink-muted">Selecciona cada tarjeta para conocer la solución.</p>
-          <div className="mt-8 grid gap-4 md:grid-cols-3">
-            {[
-              {title: "Diferenciación", problem: "Tu contenido no logra diferenciarte de la competencia.", solution: "Desarrollamos una dirección creativa propia, alineada con la identidad y el posicionamiento de tu marca."},
-              {title: "Capacidad operativa", problem: "No cuentas con el tiempo, los recursos o el equipo necesario para producir contenido de calidad.", solution: "Ponemos a tu disposición un equipo creativo especializado que se encarga de la planificación, producción y edición de tu contenido."},
-              {title: "Calidad de producción", problem: "Tu contenido no refleja la calidad de tu inventario ni el verdadero nivel de tu negocio.", solution: "Disponemos de cámaras profesionales, equipamiento especializado y talento creativo para lograr una ejecución visual del más alto nivel."},
-            ].map((item) => (
-              <details key={item.title} className="group rounded-2xl border border-silver-300 bg-silver-200/70 p-6 transition-colors hover:bg-silver-200">
-                <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                  <span className="text-sm font-medium text-ink-muted">{item.title}</span>
-                  <span className="mt-5 block text-xl font-semibold text-ink">{item.problem}</span>
-                  <span className="mt-5 block text-sm text-ink-muted group-open:hidden">Selecciona para ver la solución ↻</span>
-                  <span className="mt-5 hidden text-sm text-ink-muted group-open:block">Ocultar solución ↑</span>
-                </summary>
-                <p className="mt-4 border-t border-silver-300 pt-4 text-ink">{item.solution}</p>
-              </details>
-            ))}
-          </div>
-        </section>
-
-        {/* ---------- CREATIVE PROCESS ---------- */}
-        <section className="bg-silver-50 px-5 py-12 sm:px-6 md:py-20">
-          <div className="mx-auto grid max-w-6xl items-center gap-8 md:grid-cols-2">
-            <div>
-              <h2 className="text-2xl font-semibold tracking-tight text-ink md:text-4xl">Nosotros creamos. Tú vendes.</h2>
-              <ol className="mt-8 space-y-6">
-                {[
-                  {title: "Planificamos", description: "Definimos la estrategia de contenido, desarrollamos los conceptos creativos, calendarios y guiones."},
-                  {title: "Producimos", description: "Ejecutamos las producciones fotográficas y audiovisuales con personal y equipamiento especializado."},
-                  {title: "Editamos y diseñamos", description: "Transformamos el material producido en piezas visuales alineadas con la identidad de tu marca."},
-                  {title: "Entregamos", description: "Todo tu contenido optimizado y listo para su publicación en redes sociales y campañas publicitarias."},
-                ].map((step, index) => (
-                  <li key={step.title} className="flex items-start gap-4">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink font-semibold text-white">{index + 1}</span>
-                    <div><h3 className="text-lg font-semibold text-ink">{step.title}</h3><p className="mt-1 text-ink-muted">{step.description}</p></div>
-                  </li>
-                ))}
-              </ol>
-            </div>
-            <div className="relative mx-auto aspect-[4/5] w-full max-w-md overflow-hidden rounded-2xl border border-silver-200">
-              <Image src="/studio-equipo.jpg" alt="Integrante del equipo de FOCUS Hub Studio trabajando en la oficina" fill sizes="(min-width: 768px) 448px, 100vw" className="object-cover object-[center_35%]" />
-            </div>
-          </div>
-        </section>
-
-        {/* ---------- FORMULARIO ---------- */}
-        <section className="relative">
-          <div id="formulario" className="mx-auto max-w-md px-5 sm:px-6 py-14 md:py-20 scroll-mt-20">
+        {/* ---------- FORMULARIO (justo debajo del hero) ---------- */}
+        <section id="formulario" className="scroll-mt-16">
+          <div className="mx-auto max-w-md px-5 sm:px-6 py-12 md:py-16">
             <div className="mb-6 text-center md:-mx-40">
               <h2 className="text-2xl font-semibold tracking-tight text-ink md:text-4xl">
                 Da el primer paso hacia un contenido de mayor nivel.
@@ -273,6 +193,90 @@ export default function StudioPage() {
             />
           </div>
         </section>
+
+        {/* ---------- CREATIVE SHOWCASE ---------- */}
+        <section className="mx-auto max-w-6xl px-5 py-12 sm:px-6 md:py-20">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2 className="text-2xl font-semibold tracking-tight text-ink md:text-4xl">Diferentes formatos. Un mismo estándar de calidad.</h2>
+            <p className="mt-3 text-ink-muted">Tres disciplinas creativas que se complementan para crear contenido con identidad, coherencia e impacto.</p>
+          </div>
+          <div className="mx-auto mt-8 grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-3">
+            {FORMATS.map((format) => (
+              <div key={format.title} className="flex items-center gap-4 rounded-3xl border border-silver-200 bg-white px-5 py-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_24px_-12px_rgba(0,0,0,0.12)] sm:flex-col sm:justify-center sm:py-8 sm:text-center">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-ink text-white sm:h-14 sm:w-14">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d={format.icon} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+                <h3 className="text-lg font-semibold text-ink">{format.title}</h3>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ---------- CREATIVE COMPARISON ---------- */}
+        <section className="bg-silver-50 px-5 py-12 sm:px-6 md:py-20">
+          <div className="mx-auto max-w-6xl">
+            <div className="mx-auto max-w-2xl text-center">
+              <h2 className="text-2xl font-semibold tracking-tight text-ink md:text-4xl">Mismo producto. Diferente percepción.</h2>
+              <p className="mt-3 text-ink-muted">Cada decisión creativa influye en la impresión que generamos en un potencial comprador.</p>
+            </div>
+            <StudioComparison />
+            <div className="mt-8 text-center"><CtaButton ubicacion="Bajo la comparación">Iniciar mi aplicación</CtaButton></div>
+          </div>
+        </section>
+
+        {/* ---------- PROBLEM & SOLUTION ---------- */}
+        <section className="mx-auto max-w-6xl px-5 py-12 sm:px-6 md:py-20">
+          <h2 className="text-2xl font-semibold tracking-tight text-ink md:text-4xl">¿Qué está limitando el potencial de tu contenido?</h2>
+          <p className="mt-3 text-ink-muted">Identifica los desafíos que enfrenta tu marca y descubre cómo podemos resolverlos.</p>
+          <p className="mt-2 text-sm text-ink-muted">Selecciona cada tarjeta para conocer la solución.</p>
+          <div className="mt-8 grid gap-4 md:grid-cols-3">
+            {[
+              {title: "Diferenciación", problem: "Tu contenido no logra diferenciarte de la competencia.", solution: "Desarrollamos una dirección creativa propia, alineada con la identidad y el posicionamiento de tu marca."},
+              {title: "Capacidad operativa", problem: "No cuentas con el tiempo, los recursos o el equipo necesario para producir contenido de calidad.", solution: "Ponemos a tu disposición un equipo creativo especializado que se encarga de la planificación, producción y edición de tu contenido."},
+              {title: "Calidad de producción", problem: "Tu contenido no refleja la calidad de tu inventario ni el verdadero nivel de tu negocio.", solution: "Disponemos de cámaras profesionales, equipamiento especializado y talento creativo para lograr una ejecución visual del más alto nivel."},
+            ].map((item) => (
+              <details key={item.title} className="group rounded-2xl border border-silver-300 bg-silver-200/70 p-6 transition-colors hover:bg-silver-200">
+                <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                  <span className="text-sm font-medium text-ink-muted">{item.title}</span>
+                  <span className="mt-5 block text-xl font-semibold text-ink">{item.problem}</span>
+                  <span className="mt-5 block text-sm text-ink-muted group-open:hidden">Selecciona para ver la solución ↻</span>
+                  <span className="mt-5 hidden text-sm text-ink-muted group-open:block">Ocultar solución ↑</span>
+                </summary>
+                <p className="mt-4 border-t border-silver-300 pt-4 text-ink">{item.solution}</p>
+              </details>
+            ))}
+          </div>
+          <div className="mt-8 text-center"><CtaButton ubicacion="Bajo desafíos y soluciones">Iniciar mi aplicación</CtaButton></div>
+        </section>
+
+        {/* ---------- CREATIVE PROCESS ---------- */}
+        <section className="bg-silver-50 px-5 py-12 sm:px-6 md:py-20">
+          <div className="mx-auto grid max-w-6xl items-center gap-8 md:grid-cols-2">
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight text-ink md:text-4xl">Nosotros creamos. Tú vendes.</h2>
+              <ol className="mt-8 space-y-6">
+                {[
+                  {title: "Planificamos", description: "Definimos la estrategia de contenido, desarrollamos los conceptos creativos, calendarios y guiones."},
+                  {title: "Producimos", description: "Ejecutamos las producciones fotográficas y audiovisuales con personal y equipamiento especializado."},
+                  {title: "Editamos y diseñamos", description: "Transformamos el material producido en piezas visuales alineadas con la identidad de tu marca."},
+                  {title: "Entregamos", description: "Todo tu contenido optimizado y listo para su publicación en redes sociales y campañas publicitarias."},
+                ].map((step, index) => (
+                  <li key={step.title} className="flex items-start gap-4">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink font-semibold text-white">{index + 1}</span>
+                    <div><h3 className="text-lg font-semibold text-ink">{step.title}</h3><p className="mt-1 text-ink-muted">{step.description}</p></div>
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-8"><CtaButton ubicacion="Bajo el proceso creativo">Iniciar mi aplicación</CtaButton></div>
+            </div>
+            <div className="relative mx-auto aspect-[4/5] w-full max-w-md overflow-hidden rounded-2xl border border-silver-200">
+              <Image src="/studio-equipo.jpg" alt="Integrante del equipo de FOCUS Hub Studio trabajando en la oficina" fill sizes="(min-width: 768px) 448px, 100vw" className="object-cover object-[center_35%]" />
+            </div>
+          </div>
+        </section>
+
         {/* ---------- FAQ ---------- */}
         <section className="mx-auto max-w-4xl px-6 py-10 md:py-16">
           <h2 className="text-center text-2xl md:text-3xl font-semibold tracking-[-0.02em] text-ink leading-[1.2]">Preguntas frecuentes</h2>
