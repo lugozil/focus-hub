@@ -14,7 +14,7 @@ const ERRORS: Record<string, string> = {
 };
 
 export function DashboardClient() {
-  const [range, setRange] = useState<Range>(30);
+  const [range, setRange] = useState<Range>(7);
   const [state, setState] = useState<State>({ status: "loading" });
 
   useEffect(() => {

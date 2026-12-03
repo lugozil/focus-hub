@@ -1,9 +1,13 @@
 import { getSql } from "@/lib/db";
-import { FORM_FIELDS, LANDING_KEYS, TIMEZONE, type LandingKey } from "@/lib/landingEvents";
-import type { DashboardData, DayRow, LeadRow } from "@/app/dashboard/types";
+import { FORM_FIELDS, LANDING_KEYS, STEP2_GATE, TIMEZONE, type LandingKey } from "@/lib/landingEvents";
+import type { DashboardData, DayRow, FormLeak, LeadRow } from "@/app/dashboard/types";
 
 const TZ = TIMEZONE;
 const QUARTILES = [25, 50, 75, 100];
+
+const STEP2_LABELS = [...new Set(FORM_FIELDS.filter((f) => f.step === 2).map((f) => f.label))];
+const FIELD_BY_LABEL = new Map(FORM_FIELDS.map((f) => [f.label, f]));
+const FIELD_ORDER = new Map([...new Set(FORM_FIELDS.map((f) => f.label))].map((label, i) => [label, i]));
 
 function todayInTz() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date());
@@ -17,8 +21,8 @@ function addDays(iso: string, delta: number) {
 
 function emptyDay(fecha: string, landing: LandingKey): DayRow {
   return {
-    fecha, landing, visitas: 0, scroll25: 0, scroll50: 0, scroll75: 0, scroll100: 0,
-    ctaClicks: 0, formInicio: 0, formCompleto: 0, citas: 0, movil: 0,
+    fecha, landing, visitas: 0, scroll50: 0, ctaClicks: 0, formInicio: 0, paso2: 0,
+    formCompleto: 0, citas: 0, movil: 0,
   };
 }
 
@@ -31,8 +35,6 @@ function shortName(nombre: string) {
   return second ? `${first} ${second[0].toUpperCase()}.` : first;
 }
 
-const FIELD_ORDER = new Map(FORM_FIELDS.map((f, i) => [f.label, i]));
-
 /** Todo lo que necesita el dashboard para los últimos `range` días (y el período anterior). */
 export async function getDashboardData(range: number): Promise<DashboardData> {
   const sql = getSql();
@@ -44,16 +46,16 @@ export async function getDashboardData(range: number): Promise<DashboardData> {
   const from = prevDates[0];
   const windowFrom = dates[0];
 
-  const [daily, heat, ctas, dropoff, videoPlays, videoProgress, servicios, fuentes, leads] = await Promise.all([
+  const [daily, ctas, leaks, videoPlays, videoProgress, servicios, fuentes, leads] = await Promise.all([
     sql`
       select to_char((ts at time zone ${TZ})::date, 'YYYY-MM-DD') as fecha, landing,
         count(distinct session_id) filter (where type = 'pageview')::int as visitas,
-        count(distinct session_id) filter (where type = 'scroll' and value >= 25)::int as scroll25,
         count(distinct session_id) filter (where type = 'scroll' and value >= 50)::int as scroll50,
-        count(distinct session_id) filter (where type = 'scroll' and value >= 75)::int as scroll75,
-        count(distinct session_id) filter (where type = 'scroll' and value >= 100)::int as scroll100,
         count(distinct session_id) filter (where type = 'cta_click')::int as cta_clicks,
         count(distinct session_id) filter (where type = 'form_start')::int as form_inicio,
+        count(distinct session_id) filter (
+          where type = 'form_step' or (type = 'form_field' and name = any(${STEP2_LABELS}))
+        )::int as paso2,
         count(distinct session_id) filter (where type = 'form_submit')::int as form_completo,
         count(distinct session_id) filter (where type = 'cita')::int as citas,
         count(distinct session_id) filter (where type = 'pageview' and device = 'movil')::int as movil
@@ -62,35 +64,38 @@ export async function getDashboardData(range: number): Promise<DashboardData> {
       group by 1, 2
     `,
     sql`
-      select landing,
-        extract(isodow from ts at time zone ${TZ})::int - 1 as dia,
-        extract(hour from ts at time zone ${TZ})::int as hora,
-        count(*)::int as visitas
-      from events
-      where type = 'pageview' and ts >= (${windowFrom}::date)::timestamp at time zone ${TZ}
-      group by 1, 2, 3
-    `,
-    sql`
       select landing, name as label, coalesce(detail, '') as ubicacion, count(*)::int as clicks
       from events
       where type = 'cta_click' and name is not null and ts >= (${windowFrom}::date)::timestamp at time zone ${TZ}
       group by 1, 2, 3
     `,
+    // Quienes empezaron el formulario y NO lo enviaron (quien ya lo envió dejó sus datos,
+    // aunque después no agende: eso se cuenta aparte con enviaron − citas).
     sql`
       with abandonos as (
         select distinct session_id, landing from events
         where type = 'form_start' and ts >= (${windowFrom}::date)::timestamp at time zone ${TZ}
         except
-        select session_id, landing from events where type = 'cita'
+        select session_id, landing from events where type = 'form_submit'
       ),
       ultimo as (
-        select distinct on (e.session_id) e.landing, e.name
+        select distinct on (e.session_id, e.landing) e.session_id, e.landing, e.name
         from events e
         join abandonos a on a.session_id = e.session_id and a.landing = e.landing
         where e.type = 'form_field'
-        order by e.session_id, e.ts desc
+        order by e.session_id, e.landing, e.ts desc
+      ),
+      paso2 as (
+        select distinct e.session_id, e.landing
+        from events e
+        join abandonos a on a.session_id = e.session_id and a.landing = e.landing
+        where e.type = 'form_step'
       )
-      select landing, name as campo, count(*)::int as count from ultimo group by 1, 2
+      select a.landing, u.name as campo, (p.session_id is not null) as paso2, count(*)::int as count
+      from abandonos a
+      left join ultimo u on u.session_id = a.session_id and u.landing = a.landing
+      left join paso2 p on p.session_id = a.session_id and p.landing = a.landing
+      group by 1, 2, 3
     `,
     sql`
       select landing, name as titulo, count(distinct session_id)::int as plays
@@ -135,17 +140,22 @@ export async function getDashboardData(range: number): Promise<DashboardData> {
     const row = byKey.get(`${r.fecha}|${r.landing}`);
     if (!row) continue;
     Object.assign(row, {
-      visitas: r.visitas, scroll25: r.scroll25, scroll50: r.scroll50, scroll75: r.scroll75,
-      scroll100: r.scroll100, ctaClicks: r.cta_clicks, formInicio: r.form_inicio,
-      formCompleto: r.form_completo, citas: r.citas, movil: r.movil,
+      visitas: r.visitas, scroll50: r.scroll50, ctaClicks: r.cta_clicks, formInicio: r.form_inicio,
+      paso2: r.paso2, formCompleto: r.form_completo, citas: r.citas, movil: r.movil,
     });
   }
 
-  const heatmap = Object.fromEntries(
-    LANDING_KEYS.map((k) => [k, Array.from({ length: 7 }, () => Array<number>(24).fill(0))])
-  ) as Record<LandingKey, number[][]>;
-  for (const r of heat) {
-    if (heatmap[r.landing as LandingKey]) heatmap[r.landing as LandingKey][r.dia][r.hora] = r.visitas;
+  // Cada persona que se fue cae en una sola fila: el paso 2 si llegó a verlo
+  // (aunque su último campo tocado sea del paso 1), o el campo donde se quedó.
+  const leakByKey = new Map<string, FormLeak>();
+  for (const r of leaks) {
+    const field = r.campo ? FIELD_BY_LABEL.get(r.campo) : undefined;
+    let leak: Omit<FormLeak, "count"> | null = null;
+    if (r.paso2 && (!field || field.step === 1)) leak = { landing: r.landing, step: 2, campo: STEP2_GATE };
+    else if (field) leak = { landing: r.landing, step: field.step, campo: field.label };
+    if (!leak) continue;
+    const key = `${leak.landing}|${leak.campo}`;
+    leakByKey.set(key, { ...leak, count: (leakByKey.get(key)?.count ?? 0) + r.count });
   }
 
   const progress = new Map<string, number>();
@@ -166,11 +176,10 @@ export async function getDashboardData(range: number): Promise<DashboardData> {
     dates,
     prevDates,
     days: [...byKey.values()],
-    heatmap,
     ctas: ctas.map((r) => ({ landing: r.landing, label: r.label, ubicacion: r.ubicacion, clicks: r.clicks })),
-    dropoff: dropoff
-      .map((r) => ({ landing: r.landing, campo: r.campo, count: r.count }))
-      .sort((a, b) => (FIELD_ORDER.get(a.campo) ?? 99) - (FIELD_ORDER.get(b.campo) ?? 99)),
+    dropoff: [...leakByKey.values()].sort(
+      (a, b) => (FIELD_ORDER.get(a.campo) ?? -1) - (FIELD_ORDER.get(b.campo) ?? -1)
+    ),
     videos: videoPlays.map((r) => ({
       landing: r.landing,
       titulo: r.titulo,

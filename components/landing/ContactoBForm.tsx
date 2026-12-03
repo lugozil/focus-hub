@@ -363,6 +363,7 @@ export function ContactoBForm({
     if (Object.keys(errors).length > 0) return;
     if (step === "personal") {
       setFormSubmitted(false);
+      sendEvent("form_step", { name: "Paso 2" });
       setStep("commercial");
       return;
     }
