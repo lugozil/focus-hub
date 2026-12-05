@@ -67,7 +67,6 @@ export default function ContactoBPage() {
           <div className="mx-auto grid max-w-md gap-6 lg:max-w-5xl lg:grid-cols-[1fr_28rem] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-14">
             <div className="text-center lg:col-start-1 lg:row-start-1 lg:text-left">
               <h2 className="text-2xl md:text-3xl font-semibold tracking-[-0.02em] text-ink leading-[1.2]">Comencemos Tu Transformación</h2>
-              <p className="mt-3 text-ink-muted text-sm md:text-base">Da el primer paso hacia una operación comercial más sólida.</p>
               <p className="mt-4 text-xs text-ink-muted font-medium">{filter[0]}</p>
               <p className="mt-1 text-xs text-ink-muted">{filter[1]}</p>
             </div>
