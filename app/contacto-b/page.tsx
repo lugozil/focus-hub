@@ -49,7 +49,7 @@ export default function ContactoBPage() {
       <LandingHeader logoClassName="h-6 w-auto" />
       <PageviewTracker variante="contacto-b" />
       <LandingTracker landing="performance" />
-      <main id="top">
+      <main id="top" className="landing-copy">
         <section className="relative isolate overflow-hidden">
           <div aria-hidden className="mesh-bg"><div className="mesh-blob mesh-blob--a" /><div className="mesh-blob mesh-blob--b" /><div className="mesh-blob mesh-blob--c" /><div className="mesh-fade" /></div>
           <div className="relative mx-auto max-w-2xl px-6 pt-10 pb-8 md:pt-16 md:pb-12 text-center animate-fade-up">
@@ -111,12 +111,12 @@ export default function ContactoBPage() {
         <section className={sectionClass}>
           <h2 className={headingClass}>Preguntas Frecuentes</h2>
           <div className="mt-6 divide-y divide-silver-200 border-y border-silver-200">
-            {faqs.map(([question,answer]) => <details key={question} className="group py-4"><summary className="cursor-pointer flex list-none items-center justify-between gap-4 font-medium text-ink [&::-webkit-details-marker]:hidden">{question}<span aria-hidden className="group-open:hidden">+</span><span aria-hidden className="hidden group-open:inline">−</span></summary><p className="mt-3 text-sm leading-relaxed text-ink-muted">{answer}</p></details>)}
+            {faqs.map(([question,answer]) => <details key={question} className="group py-4"><summary className="cursor-pointer flex list-none items-center justify-between gap-4 font-medium text-ink [&::-webkit-details-marker]:hidden">{question}<span aria-hidden className="group-open:hidden">+</span><span aria-hidden className="hidden group-open:inline">−</span></summary><p className={"mt-3 text-sm leading-relaxed text-ink-muted" + (answer.length > 280 ? " text-pretty" : "")}>{answer}</p></details>)}
           </div>
           <div className="mt-6 text-center"><CtaButton ubicacion="Bajo preguntas frecuentes" /></div>
         </section>
       </main>
-      <footer className="border-t border-silver-200 bg-silver-50">
+      <footer className="landing-copy border-t border-silver-200 bg-silver-50">
         <div className="mx-auto max-w-4xl px-6 py-10 space-y-6">
           <div className="grid sm:grid-cols-3 gap-6">
             <div><img src="/logo-focus.png" alt="FOCUS Hub" className="h-6 w-auto" /><p className="mt-3 text-sm text-ink-muted">Firma especializada en mercadeo automotriz.</p></div>
@@ -126,7 +126,7 @@ export default function ContactoBPage() {
           <div className="border-t border-silver-200 pt-6 text-xs text-ink-muted leading-relaxed space-y-3">
             <p>FOCUS Hub LLC es una firma especializada en Mercadeo, Publicidad, Branding, Producciones y Tecnología, orientada al desarrollo y crecimiento comercial de empresas de la industria automotriz.</p>
             <p>Nuestros servicios están sujetos a un proceso de evaluación y selección. La presentación de una aplicación o la participación en reuniones comerciales no garantiza su aprobación ni constituye un compromiso de contratación por ninguna de las partes.</p>
-            <p>Los testimonios, casos de éxito y resultados presentados corresponden a experiencias particulares de nuestros clientes. Los resultados pueden variar según las condiciones del mercado, la inversión, la estructura operativa y la capacidad comercial de cada Dealership. FOCUS Hub no garantiza resultados comerciales específicos.</p>
+            <p className="text-pretty">Los testimonios, casos de éxito y resultados presentados corresponden a experiencias particulares de nuestros clientes. Los resultados pueden variar según las condiciones del mercado, la inversión, la estructura operativa y la capacidad comercial de cada Dealership. FOCUS Hub no garantiza resultados comerciales específicos.</p>
             <p>La información proporcionada a través de nuestros formularios será utilizada para evaluar solicitudes y gestionar las comunicaciones correspondientes, de conformidad con nuestra Política de Privacidad. La prestación de nuestros servicios estará sujeta a los acuerdos contractuales correspondientes.</p>
             <p>© {new Date().getFullYear()} FOCUS Hub LLC. Todos los derechos reservados.</p>
           </div>

@@ -117,7 +117,7 @@ export default function StudioPage() {
       />
       <PageviewTracker variante="studio" />
       <LandingTracker landing="studio" />
-      <main id="top">
+      <main id="top" className="landing-copy">
         {/* ---------- HERO (cinematográfico, con indicador REC) ---------- */}
         <section className="relative isolate overflow-hidden bg-[#111] text-white">
           <div aria-hidden className="absolute inset-0 -z-20">
@@ -286,7 +286,7 @@ export default function StudioPage() {
           <div className="mt-6 text-center"><CtaButton ubicacion="Bajo preguntas frecuentes">Iniciar mi aplicación</CtaButton></div>
         </section>
       </main>
-      <footer className="border-t border-silver-200 bg-silver-50">
+      <footer className="landing-copy border-t border-silver-200 bg-silver-50">
         <div className="mx-auto max-w-4xl px-6 py-10 space-y-6">
           <div className="grid sm:grid-cols-3 gap-6">
             <div><Image src="/focus-studio-logo.png" alt="FOCUS Hub Studio" width={1048} height={112} className="h-[18px] w-auto" /><p className="mt-3 text-sm text-ink-muted">Estudio Creativo Especializado en la industria automotriz</p></div>
