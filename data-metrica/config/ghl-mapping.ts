@@ -1,3 +1,6 @@
+import type { StageResolution } from "../lib/stages.ts";
+import type { QualityRules } from "../lib/types.ts";
+
 // Cómo se leen los contactos de GoHighLevel. Todo se puede sobrescribir con
 // variables de entorno (listas separadas por comas) sin tocar código.
 
@@ -29,18 +32,26 @@ export type GhlMapping = {
   };
   /** utm_source (o medio) que cuentan como Meta. fbclid también cuenta. */
   metaSources: RegExp;
-  /** Etiquetas (sin distinguir mayúsculas) o etapas del pipeline que marcan un MQL. */
+  /**
+   * Pipeline de ventas donde viven las etapas (nombre o ID). Las etapas también
+   * se dan por nombre o ID: el nombre se busca en GHL al sincronizar.
+   */
+  pipeline: string | null;
+  /** MQL: tiene alguna de estas etiquetas (sin distinguir mayúsculas) o su oportunidad está en estas etapas. */
   mqlTags: string[];
-  mqlStageIds: string[];
+  mqlStages: string[];
+  /** También cuenta el lead que ya pasó a una etapa posterior del mismo pipeline. */
+  mqlIncludeLaterStages: boolean;
+  /** Etapas posteriores que no cuentan (p. ej. «No calificado»). */
+  mqlExcludeStages: string[];
   /** Llamada agendada: tiene cita no cancelada, o alguna de estas etiquetas/etapas. */
   bookedTags: string[];
-  bookedStageIds: string[];
+  bookedStages: string[];
   /** Campo opcional con «sí» cuando agendó (el webhook de las landings manda citaAgendada). */
   bookedFieldKey: string | null;
   /** Asistencia: cita con estado «showed», o alguna de estas etiquetas/etapas. */
   attendedTags: string[];
-  attendedStageIds: string[];
-  pipelineId: string | null;
+  attendedStages: string[];
 };
 
 export function getGhlMapping(env: Record<string, string | undefined> = process.env): GhlMapping {
@@ -57,14 +68,18 @@ export function getGhlMapping(env: Record<string, string | undefined> = process.
       fbclid: fieldKey(env.GHL_FIELD_FBCLID, "contact.facebook_click_id"), // Facebook Click ID
     },
     metaSources: /facebook|^fb$|^fb[_-]|instagram|^ig$|^ig[_-]|^meta|paid[_ ]social/i,
-    mqlTags: list(env.GHL_MQL_TAGS, ["mql", "lead calificado"]),
-    mqlStageIds: list(env.GHL_MQL_STAGE_IDS, []),
+    // El equipo califica moviendo la oportunidad a «Application Meeting» en el
+    // pipeline de ventas (respuesta del 22 dic 2026). Sin etiquetas.
+    pipeline: fieldKey(env.GHL_PIPELINE ?? env.GHL_PIPELINE_ID, "[1]-Conversion Pipeline"),
+    mqlTags: list(env.GHL_MQL_TAGS, []),
+    mqlStages: list(env.GHL_MQL_STAGES ?? env.GHL_MQL_STAGE_IDS, ["Application Meeting"]),
+    mqlIncludeLaterStages: !/^(0|false|no)$/i.test(env.GHL_MQL_INCLUDE_LATER_STAGES?.trim() ?? ""),
+    mqlExcludeStages: list(env.GHL_MQL_EXCLUDE_STAGES, []),
     bookedTags: list(env.GHL_BOOKED_TAGS, ["cita agendada", "llamada agendada"]),
-    bookedStageIds: list(env.GHL_BOOKED_STAGE_IDS, []),
+    bookedStages: list(env.GHL_BOOKED_STAGES ?? env.GHL_BOOKED_STAGE_IDS, []),
     bookedFieldKey: fieldKey(env.GHL_FIELD_CITA_AGENDADA, "contact.cita_agendada"),
     attendedTags: list(env.GHL_ATTENDED_TAGS, ["asistio", "asistió", "show"]),
-    attendedStageIds: list(env.GHL_ATTENDED_STAGE_IDS, []),
-    pipelineId: env.GHL_PIPELINE_ID?.trim() || null,
+    attendedStages: list(env.GHL_ATTENDED_STAGES ?? env.GHL_ATTENDED_STAGE_IDS, []),
   };
 }
 
@@ -81,23 +96,42 @@ function anyOf(parts: (string | false | null)[]) {
 
 /**
  * Las reglas de calidad en palabras, para que el dashboard explique qué cuenta
- * como calificado, llamada agendada y asistencia. Cada texto completa «el lead…».
+ * como calificado, llamada agendada y asistencia. Con `res` (las etapas ya
+ * buscadas en GHL) usa los nombres reales y nombra las etapas posteriores.
  */
-export function describeQualityRules(m: GhlMapping, stageNames: Record<string, string> = {}) {
-  const stages = (ids: string[]) => {
-    if (!ids.length) return null;
-    const named = ids.map((id) => stageNames[id]).filter(Boolean);
-    if (named.length === ids.length) return `está en la etapa ${quoted(named)} del pipeline`;
-    return ids.length === 1 ? "está en la etapa elegida del pipeline" : "está en una de las etapas elegidas del pipeline";
-  };
-  const tags = (list: string[]) => (list.length ? `tiene la etiqueta ${quoted(list)}` : null);
-  const mql = anyOf([tags(m.mqlTags), stages(m.mqlStageIds)]) || null;
+export function describeQualityRules(m: GhlMapping, res?: StageResolution): QualityRules {
+  const pipelineName = res ? (res.pipeline?.name ?? null) : m.pipeline;
+  const inPipeline = pipelineName ? ` del pipeline «${pipelineName}»` : " del pipeline";
+  const stageWord = (names: string[]) => (names.length === 1 ? "la etapa" : "una de las etapas");
+  const pick = (found: string[] | undefined, configured: string[]) => (found?.length ? found : configured);
+
+  const mqlNames = pick(res?.mql.names, m.mqlStages);
+  // null = sin la frase «o ya pasó…»; [] = la frase sin lista (etapas aún no leídas de GHL).
+  const later = !m.mqlIncludeLaterStages ? null : !res?.mql.ids.length ? [] : res.mql.laterNames.length ? res.mql.laterNames : null;
+  const mqlStage =
+    mqlNames.length > 0 &&
+    `su oportunidad está en ${stageWord(mqlNames)} ${quoted(mqlNames)}${inPipeline}` +
+      (later ? ` o ya pasó a una etapa posterior${later.length ? ` (${later.map((n) => `«${n}»`).join(", ")})` : ""}` : "");
+  const tags = (list: string[]) => list.length > 0 && `tiene la etiqueta ${quoted(list)}`;
+  const mqlRule = anyOf([m.mqlTags.length > 0 && `el lead ${tags(m.mqlTags)}`, mqlStage]);
+
+  const mqlHelp = anyOf([
+    m.mqlTags.length > 0 && `tienen la etiqueta ${quoted(m.mqlTags)}`,
+    mqlNames.length > 0 && `el equipo llevó a ${stageWord(mqlNames)} ${quoted(mqlNames)} del pipeline${m.mqlIncludeLaterStages ? " o más allá" : ""}`,
+  ]);
+
+  const stage = (names: string[]) => names.length > 0 && `su oportunidad está en ${stageWord(names)} ${quoted(names)}${inPipeline}`;
   const booked = anyOf([
-    "tiene una cita no cancelada en el calendario de GoHighLevel",
+    "el lead tiene una cita no cancelada en el calendario de GoHighLevel",
     tags(m.bookedTags),
-    stages(m.bookedStageIds),
+    stage(pick(res?.booked.names, m.bookedStages)),
     m.bookedFieldKey && `tiene «sí» en el campo ${m.bookedFieldKey.replace(/^contact\./, "")}`,
   ]);
-  const attended = anyOf(["tiene una cita marcada como «Showed» (asistió)", tags(m.attendedTags), stages(m.attendedStageIds)]);
-  return { mql, booked, attended };
+  const attended = anyOf(["el lead tiene una cita marcada como «Showed» (asistió)", tags(m.attendedTags), stage(pick(res?.attended.names, m.attendedStages))]);
+  return {
+    mql: mqlRule ? `Cuando ${mqlRule}.` : null,
+    mqlHelp: mqlHelp ? `Leads que ${mqlHelp}.` : null,
+    booked: `Cuando ${booked}.`,
+    attended: `Cuando ${attended}.`,
+  };
 }

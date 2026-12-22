@@ -156,19 +156,24 @@ const NOT_BOOKED = new Set(["cancelled", "canceled", "invalid"]);
 
 export type Quality = { mql: boolean; booked: boolean; attended: boolean };
 
-export function qualify(c: Contact, stages: string[], appointments: Appointment[], mapping: GhlMapping): Quality {
+/** IDs de etapa que cuentan para cada métrica (ya resueltos desde los nombres, ver stages.ts). */
+export type QualityStageIds = { mql: string[]; booked: string[]; attended: string[] };
+const NO_STAGES: QualityStageIds = { mql: [], booked: [], attended: [] };
+
+/** `stages` = etapas en las que están hoy las oportunidades del contacto. */
+export function qualify(c: Contact, stages: string[], appointments: Appointment[], mapping: GhlMapping, stageIds: QualityStageIds = NO_STAGES): Quality {
   const tags = lower(c.tags);
   const hasTag = (list: string[]) => [...lower(list)].some((t) => tags.has(t));
   const hasStage = (list: string[]) => list.some((s) => stages.includes(s));
 
-  const attended = appointments.some((a) => a.status === "showed") || hasTag(mapping.attendedTags) || hasStage(mapping.attendedStageIds);
+  const attended = appointments.some((a) => a.status === "showed") || hasTag(mapping.attendedTags) || hasStage(stageIds.attended);
   const booked =
     attended ||
     appointments.some((a) => !NOT_BOOKED.has(a.status)) ||
     hasTag(mapping.bookedTags) ||
-    hasStage(mapping.bookedStageIds) ||
+    hasStage(stageIds.booked) ||
     (!!c.bookedField && TRUTHY.test(c.bookedField.trim()));
-  const mql = hasTag(mapping.mqlTags) || hasStage(mapping.mqlStageIds);
+  const mql = hasTag(mapping.mqlTags) || hasStage(stageIds.mql);
   return { mql, booked, attended };
 }
 

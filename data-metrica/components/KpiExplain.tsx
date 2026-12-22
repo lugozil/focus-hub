@@ -13,17 +13,17 @@ export function ruleFor(k: KpiKey, rules: QualityRules | undefined): { label: st
   if (k === "mql" || k === "mqlRate" || k === "cpql") {
     return {
       label: "Cuándo un lead cuenta como calificado",
-      text: rules.mql ? `Cuando el lead ${rules.mql} en GoHighLevel.` : "Todavía no está definido: falta elegir la etiqueta o la etapa del pipeline que marca a un lead como calificado.",
+      text: rules.mql ?? "Todavía no está definido: falta elegir la etapa del pipeline o la etiqueta que marca a un lead como calificado.",
     };
   }
-  if (k === "cpca") return { label: "Cuándo cuenta una llamada agendada", text: `Cuando el lead ${rules.booked}.` };
-  if (k === "cpa") return { label: "Cuándo cuenta una asistencia", text: `Cuando el lead ${rules.attended}.` };
+  if (k === "cpca") return { label: "Cuándo cuenta una llamada agendada", text: rules.booked };
+  if (k === "cpa") return { label: "Cuándo cuenta una asistencia", text: rules.attended };
   return null;
 }
 
 /** Texto corto bajo el nombre: para calificados, la regla concreta en vez de una frase genérica. */
 export function helpFor(k: KpiKey, rules: QualityRules | undefined) {
-  if (k === "mql" && rules?.mql) return `Leads que en GoHighLevel ${rules.mql.replace(/\btiene\b/g, "tienen").replace(/\bestá\b/g, "están")}.`;
+  if (k === "mql" && rules?.mqlHelp) return rules.mqlHelp;
   return KPI[k].help;
 }
 
@@ -39,9 +39,9 @@ export function KpiInfo({ k, rules, approx, align = "left" }: { k: KpiKey; rules
   return (
     <InfoTip label={`Qué es ${def.label}`} align={align} wide>
       {row("Qué es", KPI[k].help)}
+      {rule && row(rule.label, rule.text)}
       {row("Cómo se calcula", def.formula)}
       {row("De dónde sale", def.source)}
-      {rule && row(rule.label, rule.text)}
       {approx && row("Aproximado", "Suma del alcance de cada campaña: una persona que vio dos campañas cuenta dos veces.")}
     </InfoTip>
   );

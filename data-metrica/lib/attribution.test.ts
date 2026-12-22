@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildMatchIndex, isMetaContact, leadsToRows, matchContact, mergeRows, normalizeContact, qualify } from "./attribution.ts";
-import { getGhlMapping } from "../config/ghl-mapping.ts";
+import { describeQualityRules, getGhlMapping } from "../config/ghl-mapping.ts";
+import { resolveStages } from "./stages.ts";
 import { classifyMarket } from "../config/markets.ts";
 import type { AdInfo, CampaignInfo, FactRow } from "./types.ts";
 
@@ -56,16 +57,20 @@ test("cascada de coincidencia: ad_id → campaign_id → nombre → sin atribuir
   assert.equal(matchContact(n({}), index).market, "none");
 });
 
-test("calificación: etiquetas, citas y campo de cita", () => {
+test("calificación: etapas, etiquetas, citas y campo de cita", () => {
   const base = normalizeContact(raw({}), fieldIds, mapping, "UTC")!;
-  assert.deepEqual(qualify({ ...base, tags: ["MQL"] }, [], [], mapping), { mql: true, booked: false, attended: false });
+  // Por defecto califica la etapa, no la etiqueta.
+  assert.equal(qualify({ ...base, tags: ["MQL"] }, [], [], mapping).mql, false);
+  const porEtiqueta = getGhlMapping({ GHL_MQL_TAGS: "mql" });
+  assert.deepEqual(qualify({ ...base, tags: ["MQL"] }, [], [], porEtiqueta), { mql: true, booked: false, attended: false });
   assert.deepEqual(qualify(base, [], [{ status: "confirmed", startTime: null }], mapping), { mql: false, booked: true, attended: false });
   assert.deepEqual(qualify(base, [], [{ status: "cancelled", startTime: null }], mapping), { mql: false, booked: false, attended: false });
   assert.deepEqual(qualify(base, [], [{ status: "showed", startTime: null }], mapping), { mql: false, booked: true, attended: true });
   const conCampo = normalizeContact(raw({ f5: "sí" }), fieldIds, mapping, "UTC")!;
   assert.equal(qualify(conCampo, [], [], mapping).booked, true);
-  const porEtapa = getGhlMapping({ GHL_MQL_STAGE_IDS: "st-mql" });
-  assert.equal(qualify(base, ["st-mql"], [], porEtapa).mql, true);
+  const ids = { mql: ["st-am", "st-later"], booked: [], attended: [] };
+  assert.equal(qualify(base, ["st-later"], [], mapping, ids).mql, true);
+  assert.equal(qualify(base, ["st-new"], [], mapping, ids).mql, false);
 });
 
 test("leadsToRows respeta el rango y mergeRows suma sobre la fila de Meta", () => {
@@ -98,12 +103,59 @@ test("claves de campos: por defecto las de la subcuenta, sobrescribibles y apaga
   assert.equal(c.utm.source, "ig"); // sin campo de fuente, cae a la atribución nativa
 });
 
-test("las reglas de calidad se explican en palabras", async () => {
-  const { describeQualityRules } = await import("../config/ghl-mapping.ts");
-  const r = describeQualityRules(getGhlMapping({}));
-  assert.equal(r.mql, "tiene la etiqueta «mql» o «lead calificado»");
-  assert.match(r.booked, /^tiene una cita no cancelada/);
-  const staged = describeQualityRules(getGhlMapping({ GHL_MQL_TAGS: "", GHL_MQL_STAGE_IDS: "s1" }), { s1: "Calificado" });
-  assert.equal(staged.mql, "está en la etapa «Calificado» del pipeline");
-  assert.equal(describeQualityRules(getGhlMapping({ GHL_MQL_TAGS: "" })).mql, null);
+const PIPELINES = [
+  { id: "p0", name: "Recruiting", stages: [{ id: "r1", name: "Application Meeting" }] },
+  {
+    id: "p1",
+    name: "[1]-Conversion Pipeline",
+    stages: [
+      { id: "s1", name: "New Lead" },
+      { id: "s2", name: "Aplication Meeting" },
+      { id: "s3", name: "Propuesta" },
+      { id: "s4", name: "No calificado" },
+    ],
+  },
+];
+
+test("la etapa de calificado se busca por nombre en el pipeline de ventas", () => {
+  const res = resolveStages(PIPELINES, mapping);
+  assert.deepEqual(res.pipeline, { id: "p1", name: "[1]-Conversion Pipeline" });
+  // «Application» encuentra «Aplication» y solo dentro del pipeline configurado.
+  assert.deepEqual(res.mql.names, ["Aplication Meeting"]);
+  assert.deepEqual(res.mql.ids, ["s2", "s3", "s4"]);
+  assert.deepEqual(res.mql.laterNames, ["Propuesta", "No calificado"]);
+  assert.deepEqual(res.warnings, []);
+
+  const sinNo = resolveStages(PIPELINES, getGhlMapping({ GHL_MQL_EXCLUDE_STAGES: "No calificado" }));
+  assert.deepEqual(sinNo.mql.ids, ["s2", "s3"]);
+  const exacta = resolveStages(PIPELINES, getGhlMapping({ GHL_MQL_INCLUDE_LATER_STAGES: "false" }));
+  assert.deepEqual(exacta.mql.ids, ["s2"]);
+  const porId = resolveStages(PIPELINES, getGhlMapping({ GHL_PIPELINE_ID: "p1", GHL_MQL_STAGE_IDS: "s3" }));
+  assert.deepEqual(porId.mql.ids, ["s3", "s4"]);
+});
+
+test("si el pipeline o la etapa no existen, se avisa con lo que sí hay", () => {
+  const otra = resolveStages(PIPELINES, getGhlMapping({ GHL_MQL_STAGES: "Calificado" }));
+  assert.deepEqual(otra.mql.ids, []);
+  assert.match(otra.warnings[0], /«Calificado».*«New Lead», «Aplication Meeting»/);
+  const sinPipeline = resolveStages(PIPELINES, getGhlMapping({ GHL_PIPELINE: "Ventas" }));
+  assert.match(sinPipeline.warnings[0], /pipeline «Ventas».*«Recruiting», «\[1\]-Conversion Pipeline»/);
+  assert.deepEqual(sinPipeline.mql.ids, ["r1"]);
+});
+
+test("las reglas de calidad se explican en palabras", () => {
+  const r = describeQualityRules(mapping);
+  assert.equal(r.mql, "Cuando su oportunidad está en la etapa «Application Meeting» del pipeline «[1]-Conversion Pipeline» o ya pasó a una etapa posterior.");
+  assert.equal(r.mqlHelp, "Leads que el equipo llevó a la etapa «Application Meeting» del pipeline o más allá.");
+  assert.match(r.booked, /^Cuando el lead tiene una cita no cancelada.*, tiene la etiqueta «cita agendada» o «llamada agendada» o tiene «sí» en el campo cita_agendada\.$/);
+  // Con las etapas ya leídas de GHL: nombre real y etapas posteriores con nombre.
+  const live = describeQualityRules(mapping, resolveStages(PIPELINES, mapping));
+  assert.equal(
+    live.mql,
+    "Cuando su oportunidad está en la etapa «Aplication Meeting» del pipeline «[1]-Conversion Pipeline» o ya pasó a una etapa posterior («Propuesta», «No calificado»)."
+  );
+  const tags = describeQualityRules(getGhlMapping({ GHL_MQL_TAGS: "mql", GHL_MQL_STAGES: "" }));
+  assert.equal(tags.mql, "Cuando el lead tiene la etiqueta «mql».");
+  assert.equal(tags.mqlHelp, "Leads que tienen la etiqueta «mql».");
+  assert.equal(describeQualityRules(getGhlMapping({ GHL_MQL_STAGES: "" })).mql, null);
 });

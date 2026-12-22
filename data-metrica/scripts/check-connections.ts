@@ -4,7 +4,8 @@
 
 import { DEFAULT_TIMEZONE, presetRange, todayIn } from "../lib/dates.ts";
 import { describeMetaError, getAccountInfo, getInsights, getMetaConfig } from "../lib/meta-api.ts";
-import { describeGhlError, getCustomFieldIds, getGhlConfig, searchContacts } from "../lib/ghl-api.ts";
+import { describeGhlError, getCustomFieldIds, getGhlConfig, getPipelines, searchContacts } from "../lib/ghl-api.ts";
+import { resolveStages } from "../lib/stages.ts";
 import { getGhlMapping } from "../config/ghl-mapping.ts";
 
 const ok = (msg: string) => console.log(`  ✓ ${msg}`);
@@ -57,7 +58,19 @@ if (!ghl) {
     if (mapping.bookedFieldKey && !fields[mapping.bookedFieldKey]) info(`Campo ${mapping.bookedFieldKey} no existe (opcional: llamadas agendadas también se leen de las citas).`);
     const contacts = await searchContacts(ghl, last7);
     ok(`Búsqueda de contactos OK: ${contacts.length} contactos creados entre ${last7.since} y ${last7.until} (±1 día).`);
-    info(`MQL por etiqueta: ${mapping.mqlTags.join(", ") || "—"}${mapping.mqlStageIds.length ? ` · por etapa: ${mapping.mqlStageIds.join(", ")}` : ""}`);
+    if (mapping.mqlTags.length) info(`Calificado por etiqueta: ${mapping.mqlTags.join(", ")}`);
+    if (mapping.mqlStages.length + mapping.bookedStages.length + mapping.attendedStages.length) {
+      const pipelines = await getPipelines(ghl);
+      const res = resolveStages(pipelines, mapping);
+      for (const w of res.warnings) bad(w);
+      if (res.warnings.length) failures++;
+      const shown = res.pipeline ? pipelines.filter((p) => p.id === res.pipeline!.id) : pipelines;
+      for (const p of shown) {
+        info(`Pipeline «${p.name}» (✓ = cuenta como calificado):`);
+        p.stages.forEach((st, i) => console.log(`      ${i + 1}. ${st.name}${res.mql.ids.includes(st.id) ? "  ✓" : ""}`));
+      }
+      if (res.mql.ids.length) ok(`Calificado = etapa ${res.mql.names.map((n) => `«${n}»`).join(", ")}${res.mql.laterNames.length ? " o posterior" : ""}.`);
+    }
   } catch (error) {
     bad(describeGhlError(error));
     failures++;

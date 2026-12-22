@@ -86,11 +86,11 @@ Las landings `/contacto-b` y `/studio` ya envían esos datos en el webhook entra
 | Métrica | Regla (configurable en `.env`) |
 |---|---|
 | **Lead** | Contacto creado en el rango cuya fuente es Meta (`utm_source` facebook/fb/instagram/ig/meta, o tiene `fbclid`) |
-| **MQL** | Tiene una etiqueta de `GHL_MQL_TAGS` o su oportunidad está en una etapa de `GHL_MQL_STAGE_IDS` |
+| **MQL (calificado)** | Su oportunidad está en la etapa **Application Meeting** del pipeline **[1]-Conversion Pipeline**, o en una etapa posterior (`GHL_PIPELINE`, `GHL_MQL_STAGES`, `GHL_MQL_INCLUDE_LATER_STAGES`, `GHL_MQL_EXCLUDE_STAGES`). Opcional: etiquetas en `GHL_MQL_TAGS` |
 | **Llamada agendada** | Tiene una cita no cancelada, o etiqueta/etapa de `GHL_BOOKED_*`, o el campo `cita_agendada` = «sí» |
 | **Asistencia** | Cita con estado *showed*, o etiqueta/etapa de `GHL_ATTENDED_*` |
 
-Para usar etapas en vez de etiquetas, pon los IDs de etapa y `GHL_PIPELINE_ID`. Si hay 5 o más leads y 0 MQL, el dashboard avisa (probablemente falta configurar la regla).
+Pipeline y etapas se escriben por nombre, como aparecen en GHL; al sincronizar se buscan en `/opportunities/pipelines` (sin distinguir mayúsculas, tildes ni letras dobles: «Aplication» = «Application»). Las etapas posteriores se cuentan para que un lead no deje de ser calificado cuando avanza en el embudo. `npm run check` imprime el pipeline con las etapas que cuentan marcadas con ✓. Si un nombre no existe, el dashboard lo avisa con la lista de nombres que sí hay. Si hay 5 o más leads y ningún calificado, también avisa.
 
 ## 3. Cómo se calculan las métricas
 

@@ -2,6 +2,7 @@
 // token de una Private Integration. No importa nada de Next.
 
 import type { DateRange } from "./types.ts";
+import type { PipelineInfo } from "./stages.ts";
 import { addDays } from "./dates.ts";
 
 // GHL_API_URL_TEST solo sirve para probar en local contra un servidor simulado: en producción se ignora.
@@ -161,14 +162,21 @@ export async function getOpportunityStages(cfg: GhlConfig, pipelineId: string | 
   return out;
 }
 
-/** stageId → nombre de la etapa, de todos los pipelines de la subcuenta. */
-export async function getPipelineStageNames(cfg: GhlConfig): Promise<Record<string, string>> {
-  const body = await ghlFetch<{ pipelines?: { stages?: { id?: string; name?: string }[] }[] }>(cfg, "/opportunities/pipelines", {
+/** Pipelines de la subcuenta con sus etapas en el orden del embudo. */
+export async function getPipelines(cfg: GhlConfig): Promise<PipelineInfo[]> {
+  type RawStage = { id?: string; name?: string; position?: number };
+  const body = await ghlFetch<{ pipelines?: { id?: string; name?: string; stages?: RawStage[] }[] }>(cfg, "/opportunities/pipelines", {
     query: { locationId: cfg.locationId },
   });
-  const out: Record<string, string> = {};
-  for (const p of body.pipelines ?? []) for (const st of p.stages ?? []) if (st.id && st.name) out[st.id] = st.name;
-  return out;
+  return (body.pipelines ?? []).flatMap((p) => {
+    if (!p.id || !p.name) return [];
+    const stages = (p.stages ?? [])
+      .map((st, i) => ({ id: st.id, name: st.name, order: typeof st.position === "number" ? st.position : i }))
+      .filter((st): st is { id: string; name: string; order: number } => !!st.id && !!st.name)
+      .sort((x, y) => x.order - y.order)
+      .map(({ id, name }) => ({ id, name }));
+    return [{ id: p.id, name: p.name, stages }];
+  });
 }
 
 export type Appointment = { status: string; startTime: string | null };

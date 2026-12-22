@@ -8,8 +8,9 @@ import { buildDemoPayload, demoInsights } from "./mock.ts";
 import { DEFAULT_TIMEZONE } from "./dates.ts";
 import { classifyMarket, marketMeta } from "../config/markets.ts";
 import { describeQualityRules, getGhlMapping } from "../config/ghl-mapping.ts";
+import { resolveStages, unresolvedStages, type StageResolution } from "./stages.ts";
 import { describeMetaError, fetchMetaPeriod, getAccountInfo, getAdThumbnails, getInsights, getMetaConfig, toInsightRow, type MetaPeriod } from "./meta-api.ts";
-import { describeGhlError, getAppointments, getCustomFieldIds, getGhlConfig, getOpportunityStages, getPipelineStageNames, searchContacts } from "./ghl-api.ts";
+import { describeGhlError, getAppointments, getCustomFieldIds, getGhlConfig, getOpportunityStages, getPipelines, searchContacts } from "./ghl-api.ts";
 import {
   buildMatchIndex,
   isMetaContact,
@@ -137,22 +138,34 @@ async function loadLive(current: DateRange, compare: DateRange | null): Promise<
         .map((r) => normalizeContact(r, fieldIds, mapping, timezone))
         .filter((c): c is Contact => c !== null && inRange(c) && isMetaContact(c, mapping));
 
-      const needsStages = mapping.mqlStageIds.length + mapping.bookedStageIds.length + mapping.attendedStageIds.length > 0;
-      const [stages, appointments, stageNames] = await Promise.all([
-        needsStages ? getOpportunityStages(ghlCfg, mapping.pipelineId) : Promise.resolve({} as Record<string, string[]>),
+      // Etapas: los nombres configurados («Application Meeting») se buscan en los
+      // pipelines de GHL; luego se leen las oportunidades de ese pipeline.
+      const needsStages = mapping.mqlStages.length + mapping.bookedStages.length + mapping.attendedStages.length > 0;
+      let resolution: StageResolution | undefined;
+      const loadStages = async () => {
+        if (!needsStages) return {} as Record<string, string[]>;
+        try {
+          resolution = resolveStages(await getPipelines(ghlCfg), mapping);
+        } catch (e) {
+          resolution = unresolvedStages(mapping, `No se pudieron leer los pipelines de GoHighLevel (${describeGhlError(e)}): las etapas configuradas se usan como IDs.`);
+        }
+        return getOpportunityStages(ghlCfg, resolution.pipeline?.id ?? null);
+      };
+      const [stages, appointments] = await Promise.all([
+        loadStages(),
         getAppointments(
           ghlCfg,
           contacts.map((c) => c.id)
         ),
-        // Solo para explicar la regla con el nombre de la etapa: si falla, se dice «la etapa elegida».
-        needsStages ? getPipelineStageNames(ghlCfg).catch(() => ({}) as Record<string, string>) : Promise.resolve({} as Record<string, string>),
       ]);
-      qualityRules = describeQualityRules(mapping, stageNames);
+      if (resolution) warnings.push(...resolution.warnings);
+      qualityRules = describeQualityRules(mapping, resolution);
+      const stageIds = { mql: resolution?.mql.ids ?? [], booked: resolution?.booked.ids ?? [], attended: resolution?.attended.ids ?? [] };
       const index = buildMatchIndex([...ads.values()], [...campaigns.values()]);
       leads = contacts.map((contact) => ({
         contact,
         match: matchContact(contact, index),
-        quality: qualify(contact, stages[contact.id] ?? [], appointments[contact.id] ?? [], mapping),
+        quality: qualify(contact, stages[contact.id] ?? [], appointments[contact.id] ?? [], mapping, stageIds),
       }));
 
       const currentLeads = leads.filter((l) => l.contact.date >= current.since && l.contact.date <= current.until);
@@ -164,7 +177,7 @@ async function loadLive(current: DateRange, compare: DateRange | null): Promise<
       }
       if (currentLeads.length >= 5 && currentLeads.every((l) => !l.quality.mql)) {
         warnings.push(
-          "Ningún lead del rango aparece como MQL. Revisa la etiqueta o etapa configurada (GHL_MQL_TAGS / GHL_MQL_STAGE_IDS)."
+          "Ningún lead del rango aparece como calificado. Revisa la etapa o etiqueta configurada (GHL_MQL_STAGES / GHL_MQL_TAGS)."
         );
       }
     } catch (e) {

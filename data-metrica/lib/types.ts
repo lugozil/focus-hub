@@ -71,7 +71,8 @@ export type PeriodData = {
  * Reglas con que se cuentan calificados, llamadas y asistencias, en palabras
  * (para explicarlas en el dashboard). Cada una completa la frase «el lead…».
  */
-export type QualityRules = { mql: string | null; booked: string; attended: string };
+/** Reglas de calidad en frases completas («Cuando…»), para el ícono ⓘ. */
+export type QualityRules = { mql: string | null; mqlHelp: string | null; booked: string; attended: string };
 
 export type MarketingPayload = {
   mode: Mode;
