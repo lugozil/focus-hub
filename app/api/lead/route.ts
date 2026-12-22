@@ -1,6 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { getSql } from "@/lib/db";
 import { VARIANTE_TO_LANDING } from "@/lib/landingEvents";
+import { ATTRIBUTION_KEYS, cleanAttribution, type Attribution } from "@/lib/attribution";
 
 // La espera de la fase 1 corre dentro de after(): la función debe vivir lo suficiente.
 export const maxDuration = 300;
@@ -26,6 +27,8 @@ type LeadPayload = {
   horaCita?: string;
   fechaHoraCita?: string;
   agendado?: boolean;
+  /** UTM y fbclid del anuncio de origen (saneados en POST). */
+  attribution?: Attribution;
 };
 
 function isValidPayload(body: unknown): body is LeadPayload {
@@ -120,6 +123,8 @@ async function sendToGHL(body: LeadPayload) {
         fechaHoraCita: body.fechaHoraCita ?? "",
         citaAgendada: body.agendado ? "sí" : "no",
         source: `focushub.one/${body.variante}`,
+        // Atribución del anuncio (vacío si la persona no llegó desde uno).
+        ...Object.fromEntries(ATTRIBUTION_KEYS.map((key) => [key, body.attribution?.[key] ?? ""])),
       }),
     });
     if (!res.ok) throw new Error(`ghl-status-${res.status}`);
@@ -227,10 +232,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "server-misconfigured" }, { status: 500 });
   }
 
+  // La atribución llega como campos sueltos (utm_*, fbclid): se sanea y se
+  // separa para que Sheets reciba exactamente lo mismo que antes.
+  const raw = body as LeadPayload & Record<string, unknown>;
+  const lead = Object.fromEntries(
+    Object.entries(raw).filter(([key]) => !(ATTRIBUTION_KEYS as readonly string[]).includes(key))
+  ) as LeadPayload;
+  lead.attribution = cleanAttribution(raw);
+
   // Sheets y GHL corren en segundo plano después de responder: no deben
   // sumar latencia a lo que espera la persona en el formulario.
-  after(() => sendToSheets(scriptUrl, body));
-  after(() => saveAndSendToGHL(body));
+  const { attribution: _attribution, ...sheetsBody } = lead;
+  after(() => sendToSheets(scriptUrl, sheetsBody));
+  after(() => saveAndSendToGHL(lead));
 
   return NextResponse.json({ ok: true });
 }

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { FORM_FIELDS, type LandingKey } from "@/lib/landingEvents";
 import { initTracking, sendEvent, stopTracking } from "@/lib/tracking";
+import { captureAttribution } from "@/lib/attribution";
 
 const FIELD_LABEL = new Map(FORM_FIELDS.map((f) => [f.id, f.label]));
 const QUARTILES = [25, 50, 75, 100];
@@ -31,6 +32,8 @@ function classifySource(): string {
 export function LandingTracker({ landing }: { landing: LandingKey }) {
   useEffect(() => {
     initTracking(landing);
+    // Guarda UTM y fbclid del anuncio para mandarlos a GHL con el lead.
+    captureAttribution();
     const once = new Set<string>();
     const sendOnce = (key: string, fn: () => void) => {
       if (once.has(key)) return;

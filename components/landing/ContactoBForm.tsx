@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { track } from "@vercel/analytics";
 import { sendEvent } from "@/lib/tracking";
+import { getAttribution } from "@/lib/attribution";
 
 declare global {
   interface Window {
@@ -351,6 +352,7 @@ export function ContactoBForm({
         dealership: values.dealership.trim(),
         cargo: resolveCargo(values),
         carrosPorMes: values.carrosPorMes,
+        ...getAttribution(),
         ...(requireServicios && { servicios: values.servicios.join(", ") }),
         ...payload,
       }),

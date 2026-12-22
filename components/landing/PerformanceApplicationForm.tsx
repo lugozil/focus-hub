@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { track } from "@vercel/analytics";
 import { sendEvent } from "@/lib/tracking";
+import { getAttribution } from "@/lib/attribution";
 
 declare global {
   interface Window {
@@ -248,6 +249,7 @@ export function PerformanceApplicationForm() {
         dealership: values.dealership.trim(),
         cargo: values.cargo,
         carrosPorMes: values.carrosPorMes,
+        ...getAttribution(),
         ...payload,
       }),
     });
