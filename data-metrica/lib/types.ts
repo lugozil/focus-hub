@@ -67,6 +67,12 @@ export type PeriodData = {
   reach: ReachTotals;
 };
 
+/**
+ * Reglas con que se cuentan calificados, llamadas y asistencias, en palabras
+ * (para explicarlas en el dashboard). Cada una completa la frase «el lead…».
+ */
+export type QualityRules = { mql: string | null; booked: string; attended: string };
+
 export type MarketingPayload = {
   mode: Mode;
   sources: { meta: SourceStatus; ghl: SourceStatus };
@@ -86,6 +92,8 @@ export type MarketingPayload = {
   ads: AdInfo[];
   current: PeriodData;
   compare: PeriodData | null;
+  /** Se completa siempre en getMarketingData (también en demo). */
+  qualityRules?: QualityRules;
 };
 
 export type InsightsLevel = "account" | "campaign" | "ad";

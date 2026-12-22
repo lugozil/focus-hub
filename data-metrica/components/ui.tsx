@@ -116,7 +116,7 @@ export function Segmented<T extends string | number>({
   size = "md",
 }: {
   value: T;
-  options: { value: T; label: string; dot?: string; disabled?: boolean }[];
+  options: { value: T; label: string; short?: string; dot?: string; disabled?: boolean }[];
   onChange: (v: T) => void;
   label: string;
   size?: "sm" | "md";
@@ -138,7 +138,14 @@ export function Segmented<T extends string | number>({
             } ${active ? "bg-ink text-white" : "text-ink-muted hover:text-ink"}`}
           >
             {o.dot && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: o.dot }} />}
-            {o.label}
+            {o.short ? (
+              <>
+                <span className="sm:hidden">{o.short}</span>
+                <span className="hidden sm:inline">{o.label}</span>
+              </>
+            ) : (
+              o.label
+            )}
           </button>
         );
       })}
@@ -209,7 +216,7 @@ export function Delta({ delta, tone, size = "md" }: { delta: number | null; tone
 }
 
 /** Tooltip accesible (hover y foco) para fórmulas y aclaraciones. Se coloca siempre dentro de la pantalla. */
-export function InfoTip({ label, children, align = "left" }: { label: string; children: React.ReactNode; align?: "left" | "right" }) {
+export function InfoTip({ label, children, align = "left", wide = false }: { label: string; children: React.ReactNode; align?: "left" | "right"; wide?: boolean }) {
   const id = useId();
   const ref = useRef<HTMLSpanElement>(null);
   const [shift, setShift] = useState(0);
@@ -217,7 +224,7 @@ export function InfoTip({ label, children, align = "left" }: { label: string; ch
     const el = ref.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const width = Math.min(256, window.innerWidth - 16);
+    const width = Math.min(wide ? 320 : 256, window.innerWidth - 16);
     const desired = align === "right" ? r.right - width : r.left;
     setShift(Math.min(Math.max(8, desired), window.innerWidth - 8 - width) - r.left);
   };
@@ -235,7 +242,7 @@ export function InfoTip({ label, children, align = "left" }: { label: string; ch
         id={id}
         role="tooltip"
         style={{ left: shift }}
-        className="pointer-events-none absolute top-full z-30 mt-1.5 hidden w-[min(16rem,calc(100vw_-_1rem))] rounded-lg border border-silver-200 bg-white px-3 py-2 text-left text-[12px] font-normal normal-case leading-snug tracking-normal text-ink-soft shadow-lg group-focus-within:block group-hover:block"
+        className={`pointer-events-none absolute top-full z-30 mt-1.5 hidden rounded-lg ${wide ? "w-[min(20rem,calc(100vw_-_1rem))]" : "w-[min(16rem,calc(100vw_-_1rem))]"} border border-silver-200 bg-white px-3 py-2 text-left text-[12px] font-normal normal-case leading-snug tracking-normal text-ink-soft shadow-lg group-focus-within:block group-hover:block`}
       >
         {children}
       </span>

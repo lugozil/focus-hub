@@ -97,3 +97,13 @@ test("claves de campos: por defecto las de la subcuenta, sobrescribibles y apaga
   const c = normalizeContact(raw({ f1: "facebook" }, { attributionSource: { utmSource: "ig" } }), fieldIds, custom, "UTC")!;
   assert.equal(c.utm.source, "ig"); // sin campo de fuente, cae a la atribución nativa
 });
+
+test("las reglas de calidad se explican en palabras", async () => {
+  const { describeQualityRules } = await import("../config/ghl-mapping.ts");
+  const r = describeQualityRules(getGhlMapping({}));
+  assert.equal(r.mql, "tiene la etiqueta «mql» o «lead calificado»");
+  assert.match(r.booked, /^tiene una cita no cancelada/);
+  const staged = describeQualityRules(getGhlMapping({ GHL_MQL_TAGS: "", GHL_MQL_STAGE_IDS: "s1" }), { s1: "Calificado" });
+  assert.equal(staged.mql, "está en la etapa «Calificado» del pipeline");
+  assert.equal(describeQualityRules(getGhlMapping({ GHL_MQL_TAGS: "" })).mql, null);
+});

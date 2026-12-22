@@ -9,10 +9,11 @@ import { EYEBROW, Icon } from "./ui";
 
 const STORAGE_KEY = "fh_metrica_open";
 
-export type SectionId = "block1" | "block2" | "markets" | "winners" | "breakdown";
+export type SectionId = "goals" | "block1" | "block2" | "markets" | "winners" | "breakdown";
 
 // Arrancan cerradas para no abrumar: el encabezado de cada una ya resume lo esencial.
 export const DEFAULT_OPEN: Record<SectionId, boolean> = {
+  goals: false,
   block1: false,
   block2: false,
   markets: false,

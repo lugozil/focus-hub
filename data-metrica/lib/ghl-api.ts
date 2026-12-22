@@ -161,6 +161,16 @@ export async function getOpportunityStages(cfg: GhlConfig, pipelineId: string | 
   return out;
 }
 
+/** stageId → nombre de la etapa, de todos los pipelines de la subcuenta. */
+export async function getPipelineStageNames(cfg: GhlConfig): Promise<Record<string, string>> {
+  const body = await ghlFetch<{ pipelines?: { stages?: { id?: string; name?: string }[] }[] }>(cfg, "/opportunities/pipelines", {
+    query: { locationId: cfg.locationId },
+  });
+  const out: Record<string, string> = {};
+  for (const p of body.pipelines ?? []) for (const st of p.stages ?? []) if (st.id && st.name) out[st.id] = st.name;
+  return out;
+}
+
 export type Appointment = { status: string; startTime: string | null };
 
 /** Citas de cada contacto (GET /contacts/{id}/appointments), 4 a la vez. */

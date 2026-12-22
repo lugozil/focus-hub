@@ -5,13 +5,14 @@
 
 import type { Bucket } from "@/lib/dates.ts";
 import { KPI, KPI_DEFS, deltaPct, deltaTone, type Availability, type KpiKey, type Totals } from "@/lib/metrics.ts";
-import type { Granularity } from "@/lib/types.ts";
+import type { Granularity, QualityRules } from "@/lib/types.ts";
+import { KpiInfo, helpFor } from "./KpiExplain";
 import { EvolutionChart, COLOR_PREV, type ChartSeries } from "./EvolutionChart";
 import type { Format } from "./format";
 import { goalFor, GoalMeter, GoalPill, type Goal } from "./Goal";
 import { BarList, Journey, type BarRow } from "./MiniCharts";
 import type { KpiSnapshot } from "./snapshot";
-import { Delta, Icon, InfoTip, Notice, Segmented } from "./ui";
+import { Delta, Icon, Notice, Segmented } from "./ui";
 
 type Snaps = Record<KpiKey, KpiSnapshot>;
 
@@ -35,7 +36,21 @@ export function SummaryStats({ items }: { items: { label: string; value: string;
 }
 
 /** Lista de métricas en filas: nombre y explicación, valor, cambio y meta. */
-export function MetricList({ keys, snaps, fmt, compareOn, periodOpen }: { keys: KpiKey[]; snaps: Snaps; fmt: Format; compareOn: boolean; periodOpen: boolean }) {
+export function MetricList({
+  keys,
+  snaps,
+  fmt,
+  compareOn,
+  periodOpen,
+  rules,
+}: {
+  keys: KpiKey[];
+  snaps: Snaps;
+  fmt: Format;
+  compareOn: boolean;
+  periodOpen: boolean;
+  rules: QualityRules | undefined;
+}) {
   return (
     <ul className="divide-y divide-silver-100">
       {keys.map((k) => {
@@ -49,13 +64,9 @@ export function MetricList({ keys, snaps, fmt, compareOn, periodOpen }: { keys: 
               <p className="flex items-center gap-1.5 text-[14px] font-semibold text-ink">
                 {def.label}
                 {def.abbr !== def.label && <span className="rounded-md bg-silver-100 px-1.5 py-0.5 text-[10.5px] font-semibold tracking-wide text-ink-muted">{def.abbr}</span>}
-                <InfoTip label={`Cómo se calcula ${def.label}`}>
-                  <span className="block font-semibold text-ink">Cómo se calcula</span>
-                  <span className="mt-0.5 block">{def.formula}</span>
-                  {snap.approx && <span className="mt-1 block text-ink-faint">≈ Suma del alcance de cada campaña: una persona que vio dos campañas cuenta dos veces.</span>}
-                </InfoTip>
+                <KpiInfo k={k} rules={rules} approx={snap.approx} />
               </p>
-              <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">{def.help}</p>
+              <p className="mt-0.5 text-[12.5px] leading-snug text-ink-muted">{helpFor(k, rules)}</p>
               {snap.note && <p className="mt-0.5 text-[11.5px] text-ink-faint">{snap.note}</p>}
             </div>
             <p className="text-right text-[20px] font-bold tabular-nums tracking-[-0.02em] text-ink md:text-left">
@@ -156,10 +167,11 @@ type BlockProps = {
   fmt: Format;
   compareOn: boolean;
   periodOpen: boolean;
+  rules: QualityRules | undefined;
   trend: React.ReactNode;
 };
 
-export function Block1({ snaps, totals, av, fmt, compareOn, periodOpen, trend }: BlockProps) {
+export function Block1({ snaps, totals, av, fmt, compareOn, periodOpen, rules, trend }: BlockProps) {
   const reach = snaps.reach.value;
   const lpvRate = pctOf(totals.lpv, totals.clicks);
   return (
@@ -195,7 +207,7 @@ export function Block1({ snaps, totals, av, fmt, compareOn, periodOpen, trend }:
 
       <div>
         <h3 className="text-[15px] font-semibold text-ink">Las métricas del bloque</h3>
-        <MetricList keys={KPI_DEFS.filter((d) => d.block === 1).map((d) => d.key)} snaps={snaps} fmt={fmt} compareOn={compareOn} periodOpen={periodOpen} />
+        <MetricList keys={KPI_DEFS.filter((d) => d.block === 1).map((d) => d.key)} snaps={snaps} fmt={fmt} compareOn={compareOn} periodOpen={periodOpen} rules={rules} />
       </div>
 
       {trend}
@@ -203,14 +215,14 @@ export function Block1({ snaps, totals, av, fmt, compareOn, periodOpen, trend }:
   );
 }
 
-export function Block2({ snaps, totals, av, fmt, compareOn, periodOpen, trend }: BlockProps) {
+export function Block2({ snaps, totals, av, fmt, compareOn, periodOpen, rules, trend }: BlockProps) {
   if (!av.hasQuality) {
     return (
       <div className="space-y-4">
         <Notice tone="warn" icon="warn">
           Conecta GoHighLevel para ver qué pasa con los leads: calificados, llamadas agendadas y asistencias.
         </Notice>
-        <MetricList keys={KPI_DEFS.filter((d) => d.block === 2).map((d) => d.key)} snaps={snaps} fmt={fmt} compareOn={compareOn} periodOpen={periodOpen} />
+        <MetricList keys={KPI_DEFS.filter((d) => d.block === 2).map((d) => d.key)} snaps={snaps} fmt={fmt} compareOn={compareOn} periodOpen={periodOpen} rules={rules} />
       </div>
     );
   }
@@ -276,7 +288,7 @@ export function Block2({ snaps, totals, av, fmt, compareOn, periodOpen, trend }:
 
       <div>
         <h3 className="text-[15px] font-semibold text-ink">Las métricas del bloque</h3>
-        <MetricList keys={KPI_DEFS.filter((d) => d.block === 2).map((d) => d.key)} snaps={snaps} fmt={fmt} compareOn={compareOn} periodOpen={periodOpen} />
+        <MetricList keys={KPI_DEFS.filter((d) => d.block === 2).map((d) => d.key)} snaps={snaps} fmt={fmt} compareOn={compareOn} periodOpen={periodOpen} rules={rules} />
       </div>
 
       {trend}

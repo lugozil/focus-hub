@@ -67,3 +67,37 @@ export function getGhlMapping(env: Record<string, string | undefined> = process.
     pipelineId: env.GHL_PIPELINE_ID?.trim() || null,
   };
 }
+
+/** «a», «b» o «c» */
+function quoted(list: string[]) {
+  const q = list.map((t) => `«${t}»`);
+  return q.length <= 1 ? (q[0] ?? "") : `${q.slice(0, -1).join(", ")} o ${q.at(-1)}`;
+}
+
+function anyOf(parts: (string | false | null)[]) {
+  const p = parts.filter((x): x is string => !!x);
+  return p.length <= 1 ? (p[0] ?? "") : `${p.slice(0, -1).join(", ")} o ${p.at(-1)}`;
+}
+
+/**
+ * Las reglas de calidad en palabras, para que el dashboard explique qué cuenta
+ * como calificado, llamada agendada y asistencia. Cada texto completa «el lead…».
+ */
+export function describeQualityRules(m: GhlMapping, stageNames: Record<string, string> = {}) {
+  const stages = (ids: string[]) => {
+    if (!ids.length) return null;
+    const named = ids.map((id) => stageNames[id]).filter(Boolean);
+    if (named.length === ids.length) return `está en la etapa ${quoted(named)} del pipeline`;
+    return ids.length === 1 ? "está en la etapa elegida del pipeline" : "está en una de las etapas elegidas del pipeline";
+  };
+  const tags = (list: string[]) => (list.length ? `tiene la etiqueta ${quoted(list)}` : null);
+  const mql = anyOf([tags(m.mqlTags), stages(m.mqlStageIds)]) || null;
+  const booked = anyOf([
+    "tiene una cita no cancelada en el calendario de GoHighLevel",
+    tags(m.bookedTags),
+    stages(m.bookedStageIds),
+    m.bookedFieldKey && `tiene «sí» en el campo ${m.bookedFieldKey.replace(/^contact\./, "")}`,
+  ]);
+  const attended = anyOf(["tiene una cita marcada como «Showed» (asistió)", tags(m.attendedTags), stages(m.attendedStageIds)]);
+  return { mql, booked, attended };
+}

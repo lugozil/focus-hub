@@ -339,8 +339,8 @@ function Notices({ data, fetchError }: { data: MarketingPayload; fetchError: str
   if (data.mode === "demo") {
     items.push(
       <Notice key="demo" tone="info" icon="info">
-        <span className="font-semibold">Datos de ejemplo.</span> Meta y GoHighLevel aún no están conectados: configura las variables del archivo .env.example
-        (ver README) y el dashboard pasará solo a datos reales.
+        <span className="font-semibold">Estos son datos de ejemplo.</span> Meta Ads y GoHighLevel todavía no están conectados. Al conectarlos, el dashboard
+        mostrará solo los datos reales.
       </Notice>
     );
   }
@@ -405,7 +405,8 @@ function ExecView({
   const gallery = galleryPicks(view.ranked, view.badges, WINNER_RULES.maxCards);
   const campaignCount = new Set(view.rows.map((r) => r.campaignId).filter(Boolean)).size;
   const allOpen = Object.values(sections.open).every(Boolean);
-  const blockProps = { snaps, totals, av, fmt, compareOn, periodOpen };
+  const rules = data.qualityRules;
+  const blockProps = { snaps, totals, av, fmt, compareOn, periodOpen, rules };
 
   return (
     <>
@@ -419,6 +420,9 @@ function ExecView({
         trends={chart.trends}
         labels={chart.buckets.map((b) => b.longLabel)}
         granularity={granularity}
+        rules={rules}
+        goalsOpen={sections.open.goals}
+        onToggleGoals={() => sections.toggle("goals")}
       />
 
       <div className="mt-8 flex items-center justify-between gap-3">

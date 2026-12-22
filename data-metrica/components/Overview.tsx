@@ -3,8 +3,10 @@
 // Resumen del período en lenguaje simple: una frase con lo esencial, el estado
 // de las metas y los cuatro números que más importan con su tendencia.
 
+import { useId } from "react";
 import { KPI, deltaPct, deltaTone, type Availability, type KpiKey } from "@/lib/metrics.ts";
-import type { Granularity } from "@/lib/types.ts";
+import type { Granularity, QualityRules } from "@/lib/types.ts";
+import { KpiInfo, helpFor } from "./KpiExplain";
 import type { Format } from "./format";
 import { goalFor, GoalMeter, GoalPill, type Goal } from "./Goal";
 import { Sparkline } from "./MiniCharts";
@@ -14,7 +16,7 @@ import { Delta, EYEBROW, Icon } from "./ui";
 export const GRANULARITY_WORD: Record<Granularity, string> = { day: "Por día", week: "Por semana", month: "Por mes" };
 
 const HERO: KpiKey[] = ["inv", "leads", "cpl", "mql"];
-const GOAL_KEYS: KpiKey[] = ["leads", "cpl", "cvr", "mql", "cpql"];
+const GOAL_KEYS: KpiKey[] = ["inv", "leads", "cpl", "cvr", "mql", "cpql"];
 
 const b = (x: React.ReactNode) => <strong className="font-semibold text-ink">{x}</strong>;
 
@@ -82,27 +84,77 @@ function CompareLine({ snaps, av, fmt }: { snaps: Record<KpiKey, KpiSnapshot>; a
   );
 }
 
-function GoalsStrip({ goals }: { goals: { key: KpiKey; goal: Goal; value: string }[] }) {
+const SEGMENT: Record<Goal["tone"], string> = { good: "bg-good", bad: "bg-bad", pending: "bg-silver-400", neutral: "bg-silver-300" };
+
+function objective(key: KpiKey, goal: Goal) {
+  const scope = goal.scope === "meta Q1" ? "" : ` (${goal.scope})`;
+  if (goal.kind === "max") return `Menos de ${goal.targetText}`;
+  if (goal.kind === "min") return `Al menos ${goal.targetText}`;
+  return key === "inv" ? `Presupuesto de ${goal.targetText}${scope}` : `Llegar a ${goal.targetText}${scope}`;
+}
+
+/** Metas del trimestre: una línea con el balance y, al abrirla, cada meta con su avance. */
+function GoalsPanel({ goals, open, onToggle }: { goals: { key: KpiKey; goal: Goal; value: string }[]; open: boolean; onToggle: () => void }) {
+  const id = useId();
   if (!goals.length) return null;
-  const met = goals.filter((g) => g.goal.tone === "good").length;
-  const pending = goals.filter((g) => g.goal.tone === "pending").length;
-  const judged = goals.filter((g) => g.goal.tone === "good" || g.goal.tone === "bad").length;
+  const judgedGoals = goals.filter((g) => g.goal.tone !== "neutral");
+  const met = judgedGoals.filter((g) => g.goal.tone === "good").length;
+  const pending = judgedGoals.filter((g) => g.goal.tone === "pending").length;
+  const below = judgedGoals.filter((g) => g.goal.tone === "bad").length;
   return (
-    <div className="mt-5 rounded-xl bg-silver-50 px-4 py-3.5">
-      <p className="text-[13px] font-semibold text-ink">
-        Metas del trimestre: {met} de {judged} {judged === 1 ? "cumplida" : "cumplidas"}
-        {pending > 0 && <span className="font-normal text-ink-muted"> · {pending} en curso</span>}
-      </p>
-      <ul className="mt-2.5 flex flex-wrap gap-2">
-        {goals.map(({ key, goal, value }) => (
-          <li key={key} className="inline-flex items-center gap-2 rounded-full border border-silver-200 bg-white py-1 pl-1 pr-3 text-[12px] text-ink-muted">
-            <GoalPill goal={goal} />
-            <span>
-              <span className="font-semibold text-ink">{KPI[key].label}</span> {goal.kind === "sum" ? goal.detail : `${value} · ${goal.detail.toLowerCase()}`}
-            </span>
-          </li>
-        ))}
-      </ul>
+    <div className="mt-5 rounded-xl border border-silver-200 bg-silver-50">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={onToggle}
+        className="flex w-full items-center gap-4 rounded-xl px-4 py-3.5 text-left transition-colors hover:bg-silver-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-semibold text-ink">Metas del trimestre</span>
+          <span className="mt-0.5 block text-[12.5px] text-ink-muted">
+            <span className="font-semibold text-ink-soft">
+              {met} de {judgedGoals.length}
+            </span>{" "}
+            {met === 1 ? "cumplida" : "cumplidas"}
+            {pending > 0 && ` · ${pending} en curso`}
+            {below > 0 && ` · ${below} por debajo de la meta`}
+          </span>
+        </span>
+        <span className="hidden items-center gap-1 sm:flex" aria-hidden="true">
+          {judgedGoals.map((g) => (
+            <span key={g.key} className={`h-2 w-7 rounded-full ${SEGMENT[g.goal.tone]}`} />
+          ))}
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-silver-200 bg-white px-3 py-1.5 text-[12px] font-medium text-ink-soft">
+          {open ? "Ocultar" : "Ver metas"}
+          <span className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`}>
+            <Icon name="chevron" size={14} />
+          </span>
+        </span>
+      </button>
+      {open && (
+        <ul id={id} className="divide-y divide-silver-200 border-t border-silver-200 px-4">
+          {goals.map(({ key, goal, value }) => (
+            <li key={key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 md:grid-cols-[minmax(0,1.1fr)_110px_minmax(0,1.3fr)_150px]">
+              <div className="min-w-0">
+                <p className="text-[14px] font-semibold text-ink">{KPI[key].label}</p>
+                <p className="mt-0.5 text-[12px] text-ink-muted">{objective(key, goal)}</p>
+              </div>
+              <p className="text-right text-[18px] font-bold tabular-nums text-ink md:text-left">{value}</p>
+              <div className="col-span-2 md:col-span-1">
+                <GoalMeter goal={goal} value={goal.ratio === null ? null : goal.ratio * goal.targetValue} />
+                {goal.kind === "sum" && goal.ratio !== null && (
+                  <p className="mt-1 text-[11px] text-ink-faint">{Math.round(goal.ratio * 100)}% de {key === "inv" ? "lo presupuestado" : "la meta"}</p>
+                )}
+              </div>
+              <div className="col-span-2 md:col-span-1 md:text-right">
+                <GoalPill goal={goal} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -116,6 +168,7 @@ function HeroTile({
   trend,
   labels,
   granularity,
+  rules,
 }: {
   k: KpiKey;
   snap: KpiSnapshot;
@@ -125,6 +178,7 @@ function HeroTile({
   trend: (number | null)[];
   labels: string[];
   granularity: Granularity;
+  rules: QualityRules | undefined;
 }) {
   const def = KPI[k];
   const goal = goalFor(k, snap, fmt, periodOpen);
@@ -132,10 +186,13 @@ function HeroTile({
   return (
     <article className="flex min-w-0 flex-col rounded-xl border border-silver-200 bg-white p-3 sm:p-4">
       <div className="flex flex-wrap items-start justify-between gap-1.5">
-        <p className="text-[13px] font-semibold text-ink">{def.label}</p>
+        <p className="inline-flex items-center gap-1 text-[13px] font-semibold text-ink">
+          {def.label}
+          <KpiInfo k={k} rules={rules} />
+        </p>
         {goal && goal.tone !== "neutral" && <GoalPill goal={goal} />}
       </div>
-      <p className="mt-1 hidden text-[11.5px] leading-snug text-ink-faint sm:block">{def.help}</p>
+      <p className="mt-1 hidden text-[11.5px] leading-snug text-ink-faint sm:block">{helpFor(k, rules)}</p>
       <p className="mt-2 text-[24px] font-bold sm:mt-3 sm:text-[30px] leading-none tracking-[-0.03em] tabular-nums text-ink">{fmt.kpi(k, snap.value)}</p>
       <div className="mt-2 min-h-[18px] text-[12px] text-ink-muted">
         {snap.missing ? (
@@ -171,6 +228,9 @@ export function Overview({
   trends,
   labels,
   granularity,
+  rules,
+  goalsOpen,
+  onToggleGoals,
 }: {
   snaps: Record<KpiKey, KpiSnapshot>;
   av: Availability;
@@ -181,6 +241,9 @@ export function Overview({
   trends: Partial<Record<KpiKey, (number | null)[]>>;
   labels: string[];
   granularity: Granularity;
+  rules: QualityRules | undefined;
+  goalsOpen: boolean;
+  onToggleGoals: () => void;
 }) {
   const goals = GOAL_KEYS.flatMap((key) => {
     const goal = goalFor(key, snaps[key], fmt, periodOpen);
@@ -193,11 +256,11 @@ export function Overview({
         <Headline snaps={snaps} av={av} fmt={fmt} />
         {compareOn && <CompareLine snaps={snaps} av={av} fmt={fmt} />}
       </div>
-      <GoalsStrip goals={goals} />
+      <GoalsPanel goals={goals} open={goalsOpen} onToggle={onToggleGoals} />
       {filtered && <p className="mt-2 text-[12px] text-ink-faint">Con filtros activos se ocultan las metas de volumen (inversión, leads y calificados): son de la cuenta completa.</p>}
       <div className="mt-5 grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
         {HERO.map((k) => (
-          <HeroTile key={k} k={k} snap={snaps[k]} fmt={fmt} compareOn={compareOn} periodOpen={periodOpen} trend={trends[k] ?? []} labels={labels} granularity={granularity} />
+          <HeroTile key={k} k={k} snap={snaps[k]} fmt={fmt} compareOn={compareOn} periodOpen={periodOpen} trend={trends[k] ?? []} labels={labels} granularity={granularity} rules={rules} />
         ))}
       </div>
     </section>

@@ -3,13 +3,13 @@
 // caché compartida (revalida cada 30 min; «Sincronizar ahora» la invalida).
 
 import { cacheLife, cacheTag } from "next/cache";
-import type { AdInfo, CampaignInfo, DateRange, FactRow, InsightRow, InsightsLevel, MarketingPayload, PeriodData, ReachTotals, SourceStatus, TimeIncrement } from "./types.ts";
+import type { AdInfo, CampaignInfo, DateRange, FactRow, InsightRow, InsightsLevel, MarketingPayload, PeriodData, QualityRules, ReachTotals, SourceStatus, TimeIncrement } from "./types.ts";
 import { buildDemoPayload, demoInsights } from "./mock.ts";
 import { DEFAULT_TIMEZONE } from "./dates.ts";
 import { classifyMarket, marketMeta } from "../config/markets.ts";
-import { getGhlMapping } from "../config/ghl-mapping.ts";
+import { describeQualityRules, getGhlMapping } from "../config/ghl-mapping.ts";
 import { describeMetaError, fetchMetaPeriod, getAccountInfo, getAdThumbnails, getInsights, getMetaConfig, toInsightRow, type MetaPeriod } from "./meta-api.ts";
-import { describeGhlError, getAppointments, getCustomFieldIds, getGhlConfig, getOpportunityStages, searchContacts } from "./ghl-api.ts";
+import { describeGhlError, getAppointments, getCustomFieldIds, getGhlConfig, getOpportunityStages, getPipelineStageNames, searchContacts } from "./ghl-api.ts";
 import {
   buildMatchIndex,
   isMetaContact,
@@ -30,8 +30,8 @@ export function connectionStatus() {
 
 export async function getMarketingData(current: DateRange, compare: DateRange | null): Promise<MarketingPayload> {
   const { meta, ghl } = connectionStatus();
-  if (!meta && !ghl) return buildDemoPayload(current, compare);
-  return getLiveData(current, compare);
+  const payload = !meta && !ghl ? buildDemoPayload(current, compare) : await getLiveData(current, compare);
+  return { ...payload, qualityRules: payload.qualityRules ?? describeQualityRules(getGhlMapping()) };
 }
 
 async function getLiveData(current: DateRange, compare: DateRange | null): Promise<MarketingPayload> {
@@ -54,6 +54,7 @@ async function loadLive(current: DateRange, compare: DateRange | null): Promise<
   const warnings: string[] = [];
   const sources: { meta: SourceStatus; ghl: SourceStatus } = { meta: metaCfg ? "live" : "missing", ghl: ghlCfg ? "live" : "missing" };
   let error: string | undefined;
+  let qualityRules: QualityRules | undefined;
   let currency = "USD";
   let timezone = process.env.DASHBOARD_TIMEZONE?.trim() || DEFAULT_TIMEZONE;
 
@@ -137,13 +138,16 @@ async function loadLive(current: DateRange, compare: DateRange | null): Promise<
         .filter((c): c is Contact => c !== null && inRange(c) && isMetaContact(c, mapping));
 
       const needsStages = mapping.mqlStageIds.length + mapping.bookedStageIds.length + mapping.attendedStageIds.length > 0;
-      const [stages, appointments] = await Promise.all([
+      const [stages, appointments, stageNames] = await Promise.all([
         needsStages ? getOpportunityStages(ghlCfg, mapping.pipelineId) : Promise.resolve({} as Record<string, string[]>),
         getAppointments(
           ghlCfg,
           contacts.map((c) => c.id)
         ),
+        // Solo para explicar la regla con el nombre de la etapa: si falla, se dice «la etapa elegida».
+        needsStages ? getPipelineStageNames(ghlCfg).catch(() => ({}) as Record<string, string>) : Promise.resolve({} as Record<string, string>),
       ]);
+      qualityRules = describeQualityRules(mapping, stageNames);
       const index = buildMatchIndex([...ads.values()], [...campaigns.values()]);
       leads = contacts.map((contact) => ({
         contact,
@@ -229,6 +233,7 @@ async function loadLive(current: DateRange, compare: DateRange | null): Promise<
     ads: [...ads.values()],
     current: buildPeriod(current, metaCurrent),
     compare: compare ? buildPeriod(compare, metaCompare) : null,
+    qualityRules,
   };
 }
 

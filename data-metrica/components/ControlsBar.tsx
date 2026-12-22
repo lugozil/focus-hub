@@ -106,9 +106,20 @@ export function ControlsBar({
               )}
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented
+              label="Modo de visualización"
+              size="sm"
+              value={state.view}
+              onChange={(view) => update({ view })}
+              options={[
+                { value: "exec" as const, label: "Resumen visual", short: "Resumen" },
+                { value: "detail" as const, label: "Tablas" },
+              ]}
+            />
+            <span className="mx-1 hidden h-6 w-px bg-silver-200 sm:block" aria-hidden="true" />
             {data && (
-              <p className="hidden text-right text-[11px] leading-tight text-ink-faint sm:block" title={clockTime(data.syncedAt, data.timezone)}>
+              <p className="hidden text-right text-[11px] leading-tight text-ink-faint lg:block" title={clockTime(data.syncedAt, data.timezone)}>
                 Actualizado
                 <span className="block font-medium text-ink-muted">{relativeTime(data.syncedAt)}</span>
               </p>
@@ -117,13 +128,14 @@ export function ControlsBar({
               type="button"
               onClick={onSync}
               disabled={syncing || loading}
-              className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-[12.5px] font-semibold text-white transition hover:bg-ink-soft disabled:opacity-60"
+              aria-label={syncing ? "Sincronizando" : "Sincronizar ahora"}
+              title="Sincronizar ahora"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-2.5 text-[12.5px] font-semibold text-white transition hover:bg-ink-soft disabled:opacity-60 sm:px-3.5"
             >
               <span className={syncing ? "animate-spin" : ""}>
                 <Icon name="refresh" size={14} />
               </span>
               <span className="hidden sm:inline">{syncing ? "Sincronizando…" : "Sincronizar ahora"}</span>
-              <span className="sm:hidden">Sincronizar</span>
             </button>
             <form action={logout}>
               <button type="submit" className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-silver-200 text-ink-muted hover:text-ink" title="Cerrar sesión" aria-label="Cerrar sesión">
@@ -332,18 +344,6 @@ export function ControlsBar({
             </button>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
-            <Segmented
-              label="Modo de visualización"
-              size="sm"
-              value={state.view}
-              onChange={(view) => update({ view })}
-              options={[
-                { value: "exec" as const, label: "Resumen visual" },
-                { value: "detail" as const, label: "Tablas" },
-              ]}
-            />
-          </div>
         </div>
       </div>
     </header>
