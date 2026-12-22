@@ -41,22 +41,24 @@ export type KpiDef = {
   format: KpiFormat;
   polarity: Polarity;
   formula: string;
+  /** Explicación en lenguaje simple, para quien no conoce la sigla. */
+  help: string;
   /** Se puede graficar por día/semana/mes (el alcance no, porque no es sumable). */
   chartable: boolean;
 };
 
 export const KPI_DEFS: KpiDef[] = [
-  { key: "inv", label: "Importe gastado", abbr: "INV", block: 1, format: "money", polarity: "neutral", formula: "Suma de la inversión publicitaria en Meta Ads.", chartable: true },
-  { key: "reach", label: "Alcance", abbr: "Reach", block: 1, format: "int", polarity: "up", formula: "Personas únicas alcanzadas (dato de Meta para el período completo; no se suma por días).", chartable: false },
-  { key: "ctr", label: "Tasa de clics", abbr: "CTR", block: 1, format: "pct", polarity: "up", formula: "(Clics / Impresiones) × 100", chartable: true },
-  { key: "leads", label: "Leads generados", abbr: "Leads", block: 1, format: "int", polarity: "up", formula: "Contactos captados en GHL atribuidos a Meta Ads (cohorte del rango).", chartable: true },
-  { key: "cpl", label: "Costo por lead", abbr: "CPL", block: 1, format: "money", polarity: "down", formula: "Inversión / Leads", chartable: true },
-  { key: "cvr", label: "Conversión de landing", abbr: "Landing CVR", block: 1, format: "pct", polarity: "up", formula: "(Leads / Visitas a la landing) × 100. Visitas = landing page views de Meta.", chartable: true },
-  { key: "mql", label: "Leads calificados", abbr: "MQL", block: 2, format: "int", polarity: "up", formula: "Leads del rango que hoy cumplen el criterio de calificación en GHL (etiqueta o etapa).", chartable: true },
-  { key: "mqlRate", label: "Tasa de calificación", abbr: "MQL Rate", block: 2, format: "pct", polarity: "up", formula: "(MQL / Leads) × 100", chartable: true },
-  { key: "cpql", label: "Costo por oportunidad calificada", abbr: "CPQL", block: 2, format: "money", polarity: "down", formula: "Inversión / MQL", chartable: true },
-  { key: "cpca", label: "Costo por llamada agendada", abbr: "CPCA", block: 2, format: "money", polarity: "down", formula: "Inversión / Llamadas agendadas", chartable: true },
-  { key: "cpa", label: "Costo por asistencia", abbr: "CPA*", block: 2, format: "money", polarity: "down", formula: "Inversión / Asistencias", chartable: true },
+  { key: "inv", label: "Inversión", abbr: "INV", block: 1, format: "money", polarity: "neutral", formula: "Suma de la inversión publicitaria en Meta Ads.", help: "Lo que se pagó a Meta por los anuncios.", chartable: true },
+  { key: "reach", label: "Alcance", abbr: "Reach", block: 1, format: "int", polarity: "up", formula: "Personas únicas alcanzadas (dato de Meta para el período completo; no se suma por días).", help: "Personas distintas que vieron al menos un anuncio.", chartable: false },
+  { key: "ctr", label: "Tasa de clics", abbr: "CTR", block: 1, format: "pct", polarity: "up", formula: "(Clics / Impresiones) × 100", help: "De cada 100 veces que se mostró un anuncio, cuántas terminaron en clic.", chartable: true },
+  { key: "leads", label: "Leads", abbr: "Leads", block: 1, format: "int", polarity: "up", formula: "Contactos captados en GHL atribuidos a Meta Ads (cohorte del rango).", help: "Personas que dejaron sus datos en la landing viniendo de un anuncio.", chartable: true },
+  { key: "cpl", label: "Costo por lead", abbr: "CPL", block: 1, format: "money", polarity: "down", formula: "Inversión / Leads", help: "Lo que costó, en promedio, conseguir cada lead.", chartable: true },
+  { key: "cvr", label: "Conversión de la landing", abbr: "Landing CVR", block: 1, format: "pct", polarity: "up", formula: "(Leads / Visitas a la landing) × 100. Visitas = landing page views de Meta.", help: "De cada 100 visitas a la landing, cuántas dejaron sus datos.", chartable: true },
+  { key: "mql", label: "Leads calificados", abbr: "MQL", block: 2, format: "int", polarity: "up", formula: "Leads del rango que hoy cumplen el criterio de calificación en GHL (etiqueta o etapa).", help: "Leads que el equipo marcó como buenos prospectos en GHL.", chartable: true },
+  { key: "mqlRate", label: "Tasa de calificación", abbr: "MQL Rate", block: 2, format: "pct", polarity: "up", formula: "(MQL / Leads) × 100", help: "De cada 100 leads, cuántos resultan calificados.", chartable: true },
+  { key: "cpql", label: "Costo por lead calificado", abbr: "CPQL", block: 2, format: "money", polarity: "down", formula: "Inversión / MQL", help: "Lo que costó, en promedio, cada lead calificado.", chartable: true },
+  { key: "cpca", label: "Costo por llamada agendada", abbr: "CPCA", block: 2, format: "money", polarity: "down", formula: "Inversión / Llamadas agendadas", help: "Lo que costó cada llamada que quedó en agenda.", chartable: true },
+  { key: "cpa", label: "Costo por asistencia", abbr: "CPA*", block: 2, format: "money", polarity: "down", formula: "Inversión / Asistencias", help: "Lo que costó cada persona que sí se presentó a la llamada.", chartable: true },
 ];
 
 export const KPI = Object.fromEntries(KPI_DEFS.map((d) => [d.key, d])) as Record<KpiKey, KpiDef>;
@@ -166,9 +168,9 @@ export type AdStats = { ad: AdInfo; totals: Totals; reach: number | null };
 export type Badge = "cpl" | "ctr" | "mql";
 
 export const BADGE_LABELS: Record<Badge, string> = {
-  cpl: "Mejor CPL",
-  ctr: "Mayor CTR",
-  mql: "Más MQLs",
+  cpl: "Lead más barato",
+  ctr: "Más clics",
+  mql: "Más calificados",
 };
 
 /** Mejor primero: más leads, luego menor CPL, luego más inversión. */

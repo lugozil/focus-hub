@@ -1,62 +1,85 @@
 "use client";
 
+// Miami vs. Puerto Rico: conclusiones escritas arriba y, debajo, cada métrica
+// con una barra por mercado (misma escala dentro de cada métrica, base en cero).
+// Cada barra lleva el nombre del mercado al lado: el color no va solo.
+
 import { MARKETS } from "@/config/markets.ts";
-import { KPI, deltaPct, deltaTone, kpiValue, type Availability, type KpiKey, type Totals } from "@/lib/metrics.ts";
+import { KPI, kpiValue, type Availability, type KpiKey, type Totals } from "@/lib/metrics.ts";
 import type { MarketKey } from "@/lib/types.ts";
 import type { Format } from "./format";
-import { Card, Delta, EYEBROW, Icon, MarketDot } from "./ui";
+import { Icon, MarketDot, Notice } from "./ui";
 
 type MarketData = { totals: Totals; prev: Totals | null };
+type Mk = "miami" | "pr";
 
-const METRICS: KpiKey[] = ["inv", "leads", "cpl", "mql", "mqlRate"];
-const SHARES: { key: "spend" | "leads" | "mql"; kpi: KpiKey; label: string }[] = [
-  { key: "spend", kpi: "inv", label: "Inversión" },
-  { key: "leads", kpi: "leads", label: "Leads" },
-  { key: "mql", kpi: "mql", label: "MQL" },
-];
+const METRICS: KpiKey[] = ["inv", "leads", "cpl", "cvr", "mql", "mqlRate"];
 
-// Texto dentro de cada bloque: blanco sobre azul, casi negro sobre naranja (por luminancia).
-const INSIDE_TEXT: Record<string, string> = { miami: "#ffffff", pr: "#191919" };
+const label = (m: Mk) => MARKETS.find((x) => x.key === m)!.label;
+const color = (m: Mk) => MARKETS.find((x) => x.key === m)!.color;
 
-function ShareBar({ parts, label, format }: { parts: { market: MarketKey; value: number }[]; label: string; format: (v: number) => string }) {
-  const total = parts.reduce((a, p) => a + p.value, 0);
+/** ¿Qué mercado va mejor en esta métrica? (según la polaridad; la inversión no compite). */
+function better(key: KpiKey, a: number | null, b: number | null): Mk | null {
+  const pol = KPI[key].polarity;
+  if (pol === "neutral" || a === null || b === null || a === b) return null;
+  return (pol === "up" ? a > b : a < b) ? "miami" : "pr";
+}
+
+/** Resumen para la tarjeta cerrada. */
+export function MarketSummary({ data, fmt, av }: { data: Record<Mk, MarketData>; fmt: Format; av: Availability }) {
   return (
-    <div>
-      <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <p className="text-[13px] font-medium text-ink">{label}</p>
-        <p className="text-[12px] tabular-nums text-ink-faint">{format(total)}</p>
-      </div>
-      {total <= 0 ? (
-        <div className="flex h-7 items-center justify-center rounded-[4px] bg-silver-100 text-[11px] text-ink-faint">Sin datos</div>
-      ) : (
-        <div className="flex h-7 w-full gap-[2px]" role="img" aria-label={`${label}: ${parts.map((p) => `${MARKETS.find((m) => m.key === p.market)?.label} ${Math.round((p.value / total) * 100)}%`).join(", ")}`}>
-          {parts
-            .filter((p) => p.value > 0)
-            .map((p) => {
-              const share = p.value / total;
-              const m = MARKETS.find((x) => x.key === p.market)!;
-              return (
-                <div
-                  key={p.market}
-                  className="flex h-full items-center overflow-hidden rounded-[4px] px-2 text-[12px] font-semibold tabular-nums transition-[width] duration-700"
-                  style={{ width: `${share * 100}%`, backgroundColor: m.color, color: INSIDE_TEXT[p.market] }}
-                  title={`${m.label}: ${format(p.value)} (${Math.round(share * 100)}%)`}
-                >
-                  {share >= 0.12 ? `${Math.round(share * 100)}%` : ""}
-                </div>
-              );
-            })}
-        </div>
-      )}
-    </div>
+    <ul className="flex flex-wrap gap-x-6 gap-y-2">
+      {(["miami", "pr"] as Mk[]).map((m) => {
+        const t = data[m].totals;
+        const cpl = kpiValue("cpl", t, av);
+        return (
+          <li key={m} className="inline-flex items-center gap-2 text-[13px] text-ink-muted">
+            <MarketDot market={m} size={10} />
+            <span className="font-semibold text-ink">{label(m)}</span>
+            <span>
+              <span className="font-semibold tabular-nums text-ink">{fmt.int(t.leads)}</span> {t.leads === 1 ? "lead" : "leads"}
+              {cpl !== null && (
+                <>
+                  {" "}
+                  a <span className="font-semibold tabular-nums text-ink">{fmt.money(cpl)}</span>
+                </>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-/** ¿Qué mercado va mejor en esta métrica? (según la polaridad; INV no compite). */
-function better(key: KpiKey, a: number | null, b: number | null): "a" | "b" | null {
-  const pol = KPI[key].polarity;
-  if (pol === "neutral" || a === null || b === null || a === b) return null;
-  return (pol === "up" ? a > b : a < b) ? "a" : "b";
+function verdicts(v: (m: Mk, k: KpiKey) => number | null, fmt: Format, av: Availability) {
+  const out: string[] = [];
+  const both = (k: KpiKey) => [v("miami", k), v("pr", k)] as const;
+  if (av.hasAds) {
+    const [a, b] = both("cpl");
+    const w = better("cpl", a, b);
+    if (w) {
+      const o: Mk = w === "miami" ? "pr" : "miami";
+      out.push(`${label(w)} consigue leads más baratos: ${fmt.money(v(w, "cpl"))} cada uno, contra ${fmt.money(v(o, "cpl"))} en ${label(o)}.`);
+    }
+  }
+  {
+    const [a, b] = both("leads");
+    const w = better("leads", a, b);
+    if (w) {
+      const o: Mk = w === "miami" ? "pr" : "miami";
+      out.push(`${label(w)} trae más leads: ${fmt.int(v(w, "leads"))} contra ${fmt.int(v(o, "leads"))}.`);
+    }
+  }
+  if (av.hasQuality) {
+    const [a, b] = both("mqlRate");
+    const w = better("mqlRate", a, b);
+    if (w) {
+      const o: Mk = w === "miami" ? "pr" : "miami";
+      out.push(`${label(w)} tiene leads de mejor calidad: ${Math.round(v(w, "mqlRate")!)} de cada 100 quedan calificados, contra ${Math.round(v(o, "mqlRate")!)} en ${label(o)}.`);
+    }
+  }
+  return out;
 }
 
 export function MarketSplit({
@@ -64,95 +87,99 @@ export function MarketSplit({
   marketFilter,
   fmt,
   av,
-  compareOn,
   noMarketLeads,
 }: {
-  data: Record<"miami" | "pr", MarketData>;
+  data: Record<Mk, MarketData>;
   marketFilter: MarketKey | "all";
   fmt: Format;
   av: Availability;
-  compareOn: boolean;
   noMarketLeads: number;
 }) {
-  const values = (k: "miami" | "pr", key: KpiKey) => kpiValue(key, data[k].totals, av);
-  return (
-    <div className="space-y-4">
-      <Card title="Distribución entre mercados" subtitle="Qué parte del total aporta cada mercado">
-        <div className="grid gap-5 md:grid-cols-3">
-          {SHARES.map((s) => (
-            <ShareBar
-              key={s.key}
-              label={s.label}
-              format={(v) => fmt.kpi(s.kpi, v)}
-              parts={MARKETS.map((m) => ({ market: m.key, value: s.key === "mql" && !av.hasQuality ? 0 : data[m.key].totals[s.key] }))}
-            />
-          ))}
-        </div>
-        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5">
-          {MARKETS.map((m) => (
-            <span key={m.key} className="inline-flex items-center gap-1.5 text-[12px] text-ink-muted">
-              <span className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: m.color }} />
-              {m.label}
-            </span>
-          ))}
-        </div>
-        {noMarketLeads > 0 && (
-          <p className="mt-3 text-[12px] text-ink-faint">
-            {noMarketLeads} {noMarketLeads === 1 ? "lead no tiene" : "leads no tienen"} mercado identificado y no se reparte aquí.
-          </p>
-        )}
-      </Card>
+  const v = (m: Mk, key: KpiKey) => kpiValue(key, data[m].totals, av);
+  const metrics = METRICS.filter((k) => (KPI[k].block === 2 ? av.hasQuality : true) && (["inv", "cpl", "cvr"].includes(k) ? av.hasAds : true));
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {MARKETS.map((m, idx) => {
-          const hidden = marketFilter !== "all" && marketFilter !== m.key;
-          const other = MARKETS[1 - idx].key;
+  if (marketFilter !== "all") {
+    return (
+      <Notice tone="info" icon="info">
+        Estás viendo solo {marketFilter === "none" ? "los leads sin mercado" : label(marketFilter)}. Quita el filtro de mercado para comparar Miami con Puerto Rico.
+      </Notice>
+    );
+  }
+
+  const notes = verdicts(v, fmt, av);
+  return (
+    <div className="space-y-6">
+      {notes.length > 0 && (
+        <ul className="space-y-2 rounded-xl bg-silver-50 px-4 py-3.5">
+          {notes.map((n) => (
+            <li key={n} className="flex items-start gap-2 text-[14px] leading-snug text-ink-soft">
+              <span className="mt-0.5 text-ink">
+                <Icon name="check" size={14} stroke={2.6} />
+              </span>
+              {n}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex flex-wrap gap-x-5 gap-y-1.5">
+        {MARKETS.map((m) => (
+          <span key={m.key} className="inline-flex items-center gap-1.5 text-[12px] font-medium text-ink-muted">
+            <span className="h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: m.color }} />
+            {m.label}
+          </span>
+        ))}
+      </div>
+
+      <ul className="divide-y divide-silver-100">
+        {metrics.map((k) => {
+          const vals = { miami: v("miami", k), pr: v("pr", k) };
+          const max = Math.max(vals.miami ?? 0, vals.pr ?? 0) || 1;
+          const winner = better(k, vals.miami, vals.pr);
+          const total = k === "inv" || k === "leads" || k === "mql" ? (vals.miami ?? 0) + (vals.pr ?? 0) : null;
           return (
-            <Card key={m.key} className={hidden ? "opacity-60" : ""}>
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <p className="inline-flex items-center gap-2 text-[16px] font-semibold text-ink">
-                  <MarketDot market={m.key} size={10} />
-                  {m.label}
-                </p>
-                {hidden && <span className={`${EYEBROW} text-ink-faint`}>Fuera del filtro</span>}
+            <li key={k} className="grid gap-x-6 gap-y-2.5 py-4 md:grid-cols-[minmax(0,240px)_minmax(0,1fr)]">
+              <div>
+                <p className="text-[14px] font-semibold text-ink">{KPI[k].label}</p>
+                <p className="mt-0.5 text-[12px] leading-snug text-ink-muted">{KPI[k].help}</p>
               </div>
-              {hidden ? (
-                <p className="text-[13px] text-ink-muted">El filtro de mercado muestra solo {MARKETS.find((x) => x.key === marketFilter)?.label}. Cambia a «Todos» para comparar.</p>
-              ) : (
-                <dl className="divide-y divide-silver-100">
-                  {METRICS.map((key) => {
-                    const v = values(m.key, key);
-                    const prev = data[m.key].prev ? kpiValue(key, data[m.key].prev!, av) : null;
-                    const d = compareOn ? deltaPct(v, prev) : null;
-                    const wins = marketFilter === "all" && better(key, v, values(other, key)) === "a";
-                    return (
-                      <div key={key} className="flex items-center justify-between gap-3 py-2.5">
-                        <dt className="min-w-0 text-[13px] text-ink-muted">
-                          <span className="font-semibold text-ink-soft">{KPI[key].abbr}</span> · {KPI[key].label}
-                        </dt>
-                        <dd className="flex shrink-0 items-center gap-2.5">
-                          {wins && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full bg-good-bg px-1.5 py-0.5 text-[10px] font-semibold text-good-text" title="Mejor que el otro mercado">
-                              <Icon name="check" size={10} stroke={3} />
-                              Mejor
-                            </span>
-                          )}
-                          <span className="text-[15px] font-semibold tabular-nums text-ink">{fmt.kpi(key, v)}</span>
-                          {compareOn && (
-                            <span className="w-16 text-right">
-                              <Delta delta={d} tone={deltaTone(key, d)} size="sm" />
-                            </span>
-                          )}
-                        </dd>
+              <div className="space-y-2">
+                {(["miami", "pr"] as Mk[]).map((m) => {
+                  const val = vals[m];
+                  return (
+                    <div key={m} className="flex items-center gap-3">
+                      <span className="w-[86px] shrink-0 text-[12px] font-medium text-ink-soft">{label(m)}</span>
+                      <div className="h-4 min-w-0 flex-1 rounded-[4px] bg-silver-100" title={`${label(m)}: ${fmt.kpi(k, val)}`}>
+                        {val !== null && val > 0 && (
+                          <div className="h-full rounded-[4px] transition-[width] duration-700" style={{ width: `${Math.max(2, (val / max) * 100)}%`, backgroundColor: color(m) }} />
+                        )}
                       </div>
-                    );
-                  })}
-                </dl>
-              )}
-            </Card>
+                      <span className="w-[76px] shrink-0 text-right text-[14px] font-semibold tabular-nums text-ink">{fmt.kpi(k, val)}</span>
+                      <span className="hidden w-[84px] shrink-0 whitespace-nowrap text-[11px] tabular-nums text-ink-faint sm:inline">
+                        {total ? `${Math.round(((val ?? 0) / total) * 100)}% del total` : ""}
+                      </span>
+                      <span className="w-[62px] shrink-0">
+                        {winner === m && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-good-bg px-1.5 py-0.5 text-[10.5px] font-semibold text-good-text">
+                            <Icon name="check" size={10} stroke={3} />
+                            Mejor
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </li>
           );
         })}
-      </div>
+      </ul>
+
+      {noMarketLeads > 0 && (
+        <p className="text-[12px] text-ink-faint">
+          {noMarketLeads} {noMarketLeads === 1 ? "lead no tiene" : "leads no tienen"} mercado identificado y no entra en esta comparación.
+        </p>
+      )}
     </div>
   );
 }

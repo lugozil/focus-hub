@@ -1,13 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { BADGE_LABELS, kpiValue, type Availability, type Badge, type GalleryItem, type KpiKey } from "@/lib/metrics.ts";
+import { BADGE_LABELS, kpiValue, type Availability, type Badge, type GalleryItem, type Totals } from "@/lib/metrics.ts";
 import { marketMeta } from "@/config/markets.ts";
 import type { Format } from "./format";
 import { Empty, Icon, MarketDot } from "./ui";
 
-const CARD_METRICS: KpiKey[] = ["inv", "ctr", "leads", "cpl", "mql"];
-const SHORT: Record<string, string> = { inv: "INV", ctr: "CTR", leads: "Leads", cpl: "CPL", mql: "MQL" };
+// Datos secundarios de cada pieza, en una línea de texto.
+const SECONDARY: { show: (av: Availability) => boolean; text: (t: Totals, fmt: Format, av: Availability) => string }[] = [
+  { show: (av) => av.hasAds, text: (t, fmt) => `${fmt.money(t.spend)} invertidos` },
+  { show: (av) => av.hasAds, text: (t, fmt, av) => `${fmt.pct(kpiValue("ctr", t, av))} de clics` },
+  { show: (av) => av.hasQuality, text: (t, fmt) => `${fmt.int(t.mql)} ${t.mql === 1 ? "calificado" : "calificados"}` },
+];
 
 export function Thumb({ src, name, className = "" }: { src: string | null; name: string; className?: string }) {
   const [failed, setFailed] = useState(false);
@@ -74,14 +78,23 @@ export function TopCreatives({ items, badges, fmt, av }: { items: GalleryItem[];
                   {s.ad.campaignName}
                 </span>
               </p>
-              <dl className="mt-auto grid grid-cols-5 gap-1 border-t border-silver-100 pt-3">
-                {CARD_METRICS.map((k) => (
-                  <div key={k} className="min-w-0">
-                    <dt className="text-[10.5px] font-semibold uppercase tracking-wide text-ink-faint">{SHORT[k]}</dt>
-                    <dd className="mt-0.5 truncate text-[13px] font-semibold tabular-nums text-ink">{fmt.kpi(k, kpiValue(k, s.totals, av))}</dd>
+              <div className="mt-auto border-t border-silver-100 pt-3">
+                <dl className="flex items-end gap-6">
+                  <div>
+                    <dt className="text-[11.5px] text-ink-muted">Leads</dt>
+                    <dd className="text-[22px] font-bold leading-tight tabular-nums text-ink">{fmt.int(s.totals.leads)}</dd>
                   </div>
-                ))}
-              </dl>
+                  <div>
+                    <dt className="text-[11.5px] text-ink-muted">Costo por lead</dt>
+                    <dd className="text-[22px] font-bold leading-tight tabular-nums text-ink">{fmt.money(kpiValue("cpl", s.totals, av))}</dd>
+                  </div>
+                </dl>
+                <p className="mt-1.5 text-[12px] text-ink-muted">
+                  {SECONDARY.filter((m) => m.show(av))
+                    .map((m) => m.text(s.totals, fmt, av))
+                    .join(" · ")}
+                </p>
+              </div>
             </div>
           </li>
         );

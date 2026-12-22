@@ -334,24 +334,13 @@ export function ControlsBar({
 
           <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
             <Segmented
-              label="Granularidad"
-              size="sm"
-              value={state.granularity}
-              onChange={(granularity) => update({ granularity })}
-              options={[
-                { value: "day" as const, label: "Diario" },
-                { value: "week" as const, label: "Semanal" },
-                { value: "month" as const, label: "Mensual" },
-              ]}
-            />
-            <Segmented
               label="Modo de visualización"
               size="sm"
               value={state.view}
               onChange={(view) => update({ view })}
               options={[
-                { value: "exec" as const, label: "Vista ejecutiva" },
-                { value: "detail" as const, label: "Vista detallada" },
+                { value: "exec" as const, label: "Resumen visual" },
+                { value: "detail" as const, label: "Tablas" },
               ]}
             />
           </div>

@@ -37,12 +37,17 @@ function niceStep(max: number) {
   return (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
 }
 
-function scale(values: (number | null)[]) {
+function scale(values: (number | null)[], percent = false) {
   const max = Math.max(0, ...values.filter((v): v is number => v !== null));
   if (max <= 0) return { yMax: 1, ticks: [0, 1] };
   const step = niceStep(max);
-  const yMax = Math.ceil((max * 1.08) / step) * step;
-  const ticks = Array.from({ length: Math.round(yMax / step) + 1 }, (_, i) => Math.round(i * step * 1e6) / 1e6);
+  let yMax = Math.ceil((max * 1.08) / step) * step;
+  let ticks = Array.from({ length: Math.round(yMax / step) + 1 }, (_, i) => Math.round(i * step * 1e6) / 1e6);
+  // Una tasa que no pasa de 100 % no necesita eje más alto que 100 %.
+  if (percent && max <= 100 && yMax > 100) {
+    yMax = 100;
+    ticks = ticks.filter((t) => t <= 100);
+  }
   return { yMax, ticks };
 }
 
@@ -92,7 +97,7 @@ export function EvolutionChart({
   }
 
   const panel = (s: ChartSeries, top: number, kind: "bar" | "line", color: string) => {
-    const { yMax, ticks } = scale([...s.values, ...(s.prev ?? []).slice(0, n)]);
+    const { yMax, ticks } = scale([...s.values, ...(s.prev ?? []).slice(0, n)], KPI[s.key].format === "pct");
     const y = (v: number) => top + panelH - (v / yMax) * panelH;
     const barW = Math.max(2, Math.min(24, band * 0.68));
 
@@ -113,7 +118,7 @@ export function EvolutionChart({
     return (
       <g>
         <text x={pad.left} y={top - 6} fontSize={11} fontWeight={600} fill="#3D3D3D">
-          {KPI[s.key].abbr} · {KPI[s.key].label}
+          {KPI[s.key].label}
         </text>
         {ticks.map((t) => (
           <g key={t}>
@@ -217,7 +222,7 @@ export function EvolutionChart({
                 <p className="flex items-center gap-1.5">
                   <span className="inline-block h-0.5 w-3 rounded-full" style={{ backgroundColor: color }} />
                   <span className="font-semibold tabular-nums text-ink">{fmt.kpi(s.key, cur)}</span>
-                  <span className="text-ink-muted">{KPI[s.key].abbr}</span>
+                  <span className="text-ink-muted">{KPI[s.key].label.toLowerCase()}</span>
                   {s.prev && <Delta delta={d} tone={deltaTone(s.key, d)} size="sm" />}
                 </p>
                 {s.prev && (

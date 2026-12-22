@@ -136,6 +136,6 @@ Ambas rutas exigen la sesión (sin cookie responden 401) y no se guardan en cach
 config/   markets.ts (Miami/PR) · targets.ts (metas Q1) · ghl-mapping.ts (campos y reglas de GHL)
 lib/      meta-api.ts · ghl-api.ts · attribution.ts · metrics.ts · data.ts (caché y modos) · mock.ts (demo)
 app/      page.tsx · login/ · api/marketing · api/meta/insights · actions.ts (sincronizar, salir)
-components/  Dashboard · ControlsBar · Scorecard · EvolutionChart · MarketSplit · TopCreatives · BreakdownTable · DetailTables
+components/  Dashboard · ControlsBar · Overview (resumen) · Collapsible · Blocks (bloques 1 y 2) · Goal · MiniCharts · EvolutionChart · MarketSplit · TopCreatives · BreakdownTable · DetailTables
 proxy.ts  protege todas las rutas con la contraseña
 ```

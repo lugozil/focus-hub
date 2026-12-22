@@ -30,6 +30,7 @@ const ICONS = {
   table: "M4 5h16v14H4zM4 10h16M4 15h16M10 5v14",
   plus: "M12 5v14M5 12h14",
   minus: "M5 12h14",
+  clock: "M12 7v5l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z",
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -207,11 +208,21 @@ export function Delta({ delta, tone, size = "md" }: { delta: number | null; tone
   );
 }
 
-/** Tooltip accesible (hover y foco) para fórmulas y aclaraciones. */
+/** Tooltip accesible (hover y foco) para fórmulas y aclaraciones. Se coloca siempre dentro de la pantalla. */
 export function InfoTip({ label, children, align = "left" }: { label: string; children: React.ReactNode; align?: "left" | "right" }) {
   const id = useId();
+  const ref = useRef<HTMLSpanElement>(null);
+  const [shift, setShift] = useState(0);
+  const place = () => {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const width = Math.min(256, window.innerWidth - 16);
+    const desired = align === "right" ? r.right - width : r.left;
+    setShift(Math.min(Math.max(8, desired), window.innerWidth - 8 - width) - r.left);
+  };
   return (
-    <span className="group relative inline-flex">
+    <span ref={ref} className="group relative inline-flex" onPointerEnter={place} onFocus={place}>
       <button
         type="button"
         aria-describedby={id}
@@ -223,9 +234,8 @@ export function InfoTip({ label, children, align = "left" }: { label: string; ch
       <span
         id={id}
         role="tooltip"
-        className={`pointer-events-none invisible absolute top-full z-30 mt-1.5 w-64 rounded-lg border border-silver-200 bg-white px-3 py-2 text-left text-[12px] font-normal normal-case leading-snug tracking-normal text-ink-soft opacity-0 shadow-lg transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100 ${
-          align === "right" ? "right-0" : "left-0"
-        }`}
+        style={{ left: shift }}
+        className="pointer-events-none absolute top-full z-30 mt-1.5 hidden w-[min(16rem,calc(100vw_-_1rem))] rounded-lg border border-silver-200 bg-white px-3 py-2 text-left text-[12px] font-normal normal-case leading-snug tracking-normal text-ink-soft shadow-lg group-focus-within:block group-hover:block"
       >
         {children}
       </span>

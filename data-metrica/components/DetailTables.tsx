@@ -17,7 +17,7 @@ import {
 } from "@/lib/metrics.ts";
 import type { Bucket } from "@/lib/dates.ts";
 import type { Format } from "./format";
-import type { KpiSnapshot } from "./Scorecard";
+import type { KpiSnapshot } from "./snapshot";
 import type { ChartSeries } from "./EvolutionChart";
 import { Delta, Icon, MarketDot } from "./ui";
 import { Thumb } from "./TopCreatives";
