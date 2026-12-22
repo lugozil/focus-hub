@@ -62,13 +62,24 @@ El mercado sale del nombre de la campaña: **`[MIA] …`** para Miami y **`[PR] 
 
 ### Campos UTM del contacto
 
-Crea estos **campos personalizados de contacto** (tipo texto). Sus claves deben quedar así:
+Se usan los campos que ya existen en la carpeta **Advertising Source Info** (contacto). Solo falta crear **Ad ID** (texto de una línea; su clave debe quedar `contact.ad_id`).
 
-`contact.utm_source`, `contact.utm_medium`, `contact.utm_campaign`, `contact.utm_content`, `contact.utm_term`, `contact.utm_id`, `contact.fbclid`
+| Dato del webhook | Campo en GHL | Clave |
+|---|---|---|
+| `utm_source` | Media Source | `contact.fuente` |
+| `utm_campaign` | Campaign Name | `contact.nombre_de_campaa` |
+| `utm_id` | Campaign ID | `contact.id_de_campaa` |
+| `utm_term` | Ad Set Name | `contact.nombre_del_ad_set` |
+| `utm_content` | **Ad ID** (nuevo) | `contact.ad_id` |
+| `fbclid` | Facebook Click ID | `contact.facebook_click_id` |
+| `utm_medium` | — (no hace falta) | — |
 
-Las landings `/contacto-b` y `/studio` ya envían `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`, `utm_id` y `fbclid` en el webhook entrante (se guardan 30 días en el navegador; si la persona vuelve desde otro anuncio, cuenta el más reciente). En el workflow de GHL que recibe ese webhook, en la acción *Create/Update Contact*, **mapea cada uno a su campo personalizado**. `npm run check` dice qué campos faltan.
+Las landings `/contacto-b` y `/studio` ya envían esos datos en el webhook entrante (se guardan 30 días en el navegador; si la persona vuelve desde otro anuncio, cuenta el más reciente). En el workflow de GHL que recibe ese webhook:
 
-Si usas otras claves, defínelas con `GHL_FIELD_*` (ver `.env.example`). Como respaldo también se lee la atribución nativa de GHL (`attributionSource`).
+1. En el disparador *Inbound Webhook*, carga una petición de muestra que ya traiga los `utm_*` (la muestra vieja no los tiene y no aparecerían para mapear).
+2. En la acción que crea el contacto, **mapea cada dato a su campo** según la tabla.
+
+`npm run check` dice qué campos faltan. Si cambias alguna clave, defínela con `GHL_FIELD_*` (ver `.env.example`). Como respaldo también se lee la atribución nativa de GHL (`attributionSource`).
 
 ### Qué cuenta como MQL, llamada y asistencia
 

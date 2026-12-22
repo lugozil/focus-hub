@@ -15,7 +15,7 @@ const ads: AdInfo[] = [
   { id: "222", name: "Reel SUV", campaignId: "c2", campaignName: "[PR] Studio", market: "pr", thumbnailUrl: null },
 ];
 const index = buildMatchIndex(ads, campaigns);
-const fieldIds = { "contact.utm_source": "f1", "contact.utm_campaign": "f2", "contact.utm_content": "f3", "contact.utm_id": "f4", "contact.cita_agendada": "f5" };
+const fieldIds = { "contact.fuente": "f1", "contact.nombre_de_campaa": "f2", "contact.ad_id": "f3", "contact.id_de_campaa": "f4", "contact.cita_agendada": "f5" };
 
 const raw = (fields: Record<string, string>, extra: Record<string, unknown> = {}) => ({
   id: "ct1",
@@ -86,4 +86,14 @@ test("clasificación de mercado por nombre", () => {
   assert.equal(classifyMarket("Campaña Puerto Rico"), "pr");
   assert.equal(classifyMarket("Promo navidad"), "none");
   assert.equal(classifyMarket(null), "none");
+});
+
+test("claves de campos: por defecto las de la subcuenta, sobrescribibles y apagables", () => {
+  assert.equal(mapping.utmFields.source, "contact.fuente");
+  assert.equal(mapping.utmFields.medium, null);
+  const custom = getGhlMapping({ GHL_FIELD_UTM_CONTENT: "contact.id_del_anuncio", GHL_FIELD_UTM_SOURCE: "" });
+  assert.equal(custom.utmFields.content, "contact.id_del_anuncio");
+  assert.equal(custom.utmFields.source, null);
+  const c = normalizeContact(raw({ f1: "facebook" }, { attributionSource: { utmSource: "ig" } }), fieldIds, custom, "UTC")!;
+  assert.equal(c.utm.source, "ig"); // sin campo de fuente, cae a la atribución nativa
 });

@@ -124,7 +124,7 @@ async function loadLive(current: DateRange, compare: DateRange | null): Promise<
         ? { since: compare.since < current.since ? compare.since : current.since, until: compare.until > current.until ? compare.until : current.until }
         : current;
       const fieldIds = await getCustomFieldIds(ghlCfg);
-      const missingFields = [mapping.utmFields.content, mapping.utmFields.campaign].filter((k) => !fieldIds[k]);
+      const missingFields = [mapping.utmFields.content, mapping.utmFields.campaign].filter((k): k is string => !!k && !fieldIds[k]);
       if (missingFields.length) {
         warnings.push(
           `GHL no tiene los campos ${missingFields.join(" y ")}: los leads solo se atribuyen con la atribución nativa de GHL. Créalos y mapéalos en el workflow del webhook (ver README).`

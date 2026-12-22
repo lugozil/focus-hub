@@ -50,6 +50,7 @@ if (!ghl) {
     ok(`API key válida para la subcuenta ${ghl.locationId}.`);
     const mapping = getGhlMapping();
     for (const [name, key] of Object.entries(mapping.utmFields)) {
+      if (!key) continue;
       if (fields[key]) ok(`Campo ${key} encontrado (${name})`);
       else info(`Campo ${key} no existe en GHL: crea el campo personalizado y mapéalo en el webhook (ver README).`);
     }
