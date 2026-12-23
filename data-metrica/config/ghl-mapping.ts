@@ -40,10 +40,10 @@ export type GhlMapping = {
   /** MQL: tiene alguna de estas etiquetas (sin distinguir mayúsculas) o su oportunidad está en estas etapas. */
   mqlTags: string[];
   mqlStages: string[];
-  /** También cuenta el lead que ya pasó a una etapa posterior del mismo pipeline. */
-  mqlIncludeLaterStages: boolean;
+  /** En cada regla por etapa, también cuenta el lead que ya pasó a una etapa posterior del mismo pipeline. */
+  includeLaterStages: boolean;
   /** Etapas posteriores que no cuentan (p. ej. «No calificado»). */
-  mqlExcludeStages: string[];
+  excludeStages: string[];
   /** Llamada agendada: tiene cita no cancelada, o alguna de estas etiquetas/etapas. */
   bookedTags: string[];
   bookedStages: string[];
@@ -68,18 +68,19 @@ export function getGhlMapping(env: Record<string, string | undefined> = process.
       fbclid: fieldKey(env.GHL_FIELD_FBCLID, "contact.facebook_click_id"), // Facebook Click ID
     },
     metaSources: /facebook|^fb$|^fb[_-]|instagram|^ig$|^ig[_-]|^meta|paid[_ ]social/i,
-    // El equipo califica moviendo la oportunidad a «Application Meeting» en el
-    // pipeline de ventas (respuesta del 22 dic 2026). Sin etiquetas.
+    // El equipo mueve la oportunidad a «Application Meeting» cuando el lead asistió
+    // a la reunión, y ese es también el momento en que queda calificado
+    // (respuestas del 22 y 23 dic 2026). Sin etiquetas.
     pipeline: fieldKey(env.GHL_PIPELINE ?? env.GHL_PIPELINE_ID, "[1]-Conversion Pipeline"),
     mqlTags: list(env.GHL_MQL_TAGS, []),
     mqlStages: list(env.GHL_MQL_STAGES ?? env.GHL_MQL_STAGE_IDS, ["Application Meeting"]),
-    mqlIncludeLaterStages: !/^(0|false|no)$/i.test(env.GHL_MQL_INCLUDE_LATER_STAGES?.trim() ?? ""),
-    mqlExcludeStages: list(env.GHL_MQL_EXCLUDE_STAGES, []),
+    includeLaterStages: !/^(0|false|no)$/i.test((env.GHL_INCLUDE_LATER_STAGES ?? env.GHL_MQL_INCLUDE_LATER_STAGES)?.trim() ?? ""),
+    excludeStages: list(env.GHL_EXCLUDE_STAGES ?? env.GHL_MQL_EXCLUDE_STAGES, []),
     bookedTags: list(env.GHL_BOOKED_TAGS, ["cita agendada", "llamada agendada"]),
     bookedStages: list(env.GHL_BOOKED_STAGES ?? env.GHL_BOOKED_STAGE_IDS, []),
     bookedFieldKey: fieldKey(env.GHL_FIELD_CITA_AGENDADA, "contact.cita_agendada"),
-    attendedTags: list(env.GHL_ATTENDED_TAGS, ["asistio", "asistió", "show"]),
-    attendedStages: list(env.GHL_ATTENDED_STAGES ?? env.GHL_ATTENDED_STAGE_IDS, []),
+    attendedTags: list(env.GHL_ATTENDED_TAGS, []),
+    attendedStages: list(env.GHL_ATTENDED_STAGES ?? env.GHL_ATTENDED_STAGE_IDS, ["Application Meeting"]),
   };
 }
 
@@ -103,35 +104,42 @@ export function describeQualityRules(m: GhlMapping, res?: StageResolution): Qual
   const pipelineName = res ? (res.pipeline?.name ?? null) : m.pipeline;
   const inPipeline = pipelineName ? ` del pipeline «${pipelineName}»` : " del pipeline";
   const stageWord = (names: string[]) => (names.length === 1 ? "la etapa" : "una de las etapas");
-  const pick = (found: string[] | undefined, configured: string[]) => (found?.length ? found : configured);
 
-  const mqlNames = pick(res?.mql.names, m.mqlStages);
-  // null = sin la frase «o ya pasó…»; [] = la frase sin lista (etapas aún no leídas de GHL).
-  const later = !m.mqlIncludeLaterStages ? null : !res?.mql.ids.length ? [] : res.mql.laterNames.length ? res.mql.laterNames : null;
-  const mqlStage =
-    mqlNames.length > 0 &&
-    `su oportunidad está en ${stageWord(mqlNames)} ${quoted(mqlNames)}${inPipeline}` +
-      (later ? ` o ya pasó a una etapa posterior${later.length ? ` (${later.map((n) => `«${n}»`).join(", ")})` : ""}` : "");
+  /** «su oportunidad está en la etapa «X» del pipeline «P» o ya pasó a una etapa posterior («Y», «Z»)». */
+  const stage = (configured: string[], found: StageResolution["mql"] | undefined) => {
+    const names = found?.names.length ? found.names : configured;
+    if (!names.length) return false;
+    // null = sin la frase «o ya pasó…»; [] = la frase sin lista (etapas aún no leídas de GHL).
+    const later = !m.includeLaterStages ? null : !found?.ids.length ? [] : found.laterNames.length ? found.laterNames : null;
+    return (
+      `su oportunidad está en ${stageWord(names)} ${quoted(names)}${inPipeline}` +
+      (later ? ` o ya pasó a una etapa posterior${later.length ? ` (${later.map((n) => `«${n}»`).join(", ")})` : ""}` : "")
+    );
+  };
   const tags = (list: string[]) => list.length > 0 && `tiene la etiqueta ${quoted(list)}`;
-  const mqlRule = anyOf([m.mqlTags.length > 0 && `el lead ${tags(m.mqlTags)}`, mqlStage]);
+  /** La primera regla abre la frase; las demás van en «También cuenta si…». */
+  const sentence = (parts: (string | false | null)[]) => {
+    const [first, ...rest] = parts.filter((x): x is string => !!x);
+    if (!first) return null;
+    const open = first.startsWith("tiene ") ? `el lead ${first}` : first;
+    return `Cuando ${open}.${rest.length ? ` También cuenta si ${anyOf(rest)}.` : ""}`;
+  };
 
+  const mqlNames = res?.mql.names.length ? res.mql.names : m.mqlStages;
   const mqlHelp = anyOf([
     m.mqlTags.length > 0 && `tienen la etiqueta ${quoted(m.mqlTags)}`,
-    mqlNames.length > 0 && `el equipo llevó a ${stageWord(mqlNames)} ${quoted(mqlNames)} del pipeline${m.mqlIncludeLaterStages ? " o más allá" : ""}`,
+    mqlNames.length > 0 && `el equipo llevó a ${stageWord(mqlNames)} ${quoted(mqlNames)} del pipeline${m.includeLaterStages ? " o más allá" : ""}`,
   ]);
-
-  const stage = (names: string[]) => names.length > 0 && `su oportunidad está en ${stageWord(names)} ${quoted(names)}${inPipeline}`;
-  const booked = anyOf([
-    "el lead tiene una cita no cancelada en el calendario de GoHighLevel",
-    tags(m.bookedTags),
-    stage(pick(res?.booked.names, m.bookedStages)),
-    m.bookedFieldKey && `tiene «sí» en el campo ${m.bookedFieldKey.replace(/^contact\./, "")}`,
-  ]);
-  const attended = anyOf(["el lead tiene una cita marcada como «Showed» (asistió)", tags(m.attendedTags), stage(pick(res?.attended.names, m.attendedStages))]);
   return {
-    mql: mqlRule ? `Cuando ${mqlRule}.` : null,
+    mql: sentence([stage(m.mqlStages, res?.mql), tags(m.mqlTags)]),
     mqlHelp: mqlHelp ? `Leads que ${mqlHelp}.` : null,
-    booked: `Cuando ${booked}.`,
-    attended: `Cuando ${attended}.`,
+    booked:
+      sentence([
+        "el lead tiene una cita no cancelada en el calendario de GoHighLevel",
+        tags(m.bookedTags),
+        stage(m.bookedStages, res?.booked),
+        m.bookedFieldKey && `tiene «sí» en el campo ${m.bookedFieldKey.replace(/^contact\./, "")}`,
+      ]) ?? "",
+    attended: sentence([stage(m.attendedStages, res?.attended), "su cita quedó marcada como «Showed» en el calendario", tags(m.attendedTags)]) ?? "",
   };
 }

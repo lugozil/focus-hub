@@ -125,6 +125,9 @@ test("la etapa de calificado se busca por nombre en el pipeline de ventas", () =
   assert.deepEqual(res.mql.ids, ["s2", "s3", "s4"]);
   assert.deepEqual(res.mql.laterNames, ["Propuesta", "No calificado"]);
   assert.deepEqual(res.warnings, []);
+  // Asistencia = la misma etapa (asistió a la reunión) o una posterior.
+  assert.deepEqual(res.attended.ids, ["s2", "s3", "s4"]);
+  assert.deepEqual(res.booked.ids, []);
 
   const sinNo = resolveStages(PIPELINES, getGhlMapping({ GHL_MQL_EXCLUDE_STAGES: "No calificado" }));
   assert.deepEqual(sinNo.mql.ids, ["s2", "s3"]);
@@ -137,7 +140,12 @@ test("la etapa de calificado se busca por nombre en el pipeline de ventas", () =
 test("si el pipeline o la etapa no existen, se avisa con lo que sí hay", () => {
   const otra = resolveStages(PIPELINES, getGhlMapping({ GHL_MQL_STAGES: "Calificado" }));
   assert.deepEqual(otra.mql.ids, []);
-  assert.match(otra.warnings[0], /«Calificado».*«New Lead», «Aplication Meeting»/);
+  assert.equal(otra.warnings.length, 1);
+  assert.match(otra.warnings[0], /«Calificado» \(calificado\).*«New Lead», «Aplication Meeting»/);
+  // La misma etapa usada por dos reglas se avisa una sola vez.
+  const ambas = resolveStages(PIPELINES, getGhlMapping({ GHL_MQL_STAGES: "Reunión", GHL_ATTENDED_STAGES: "Reunión" }));
+  assert.deepEqual(ambas.warnings.length, 1);
+  assert.match(ambas.warnings[0], /«Reunión» \(calificado y asistencia\)/);
   const sinPipeline = resolveStages(PIPELINES, getGhlMapping({ GHL_PIPELINE: "Ventas" }));
   assert.match(sinPipeline.warnings[0], /pipeline «Ventas».*«Recruiting», «\[1\]-Conversion Pipeline»/);
   assert.deepEqual(sinPipeline.mql.ids, ["r1"]);
@@ -147,7 +155,14 @@ test("las reglas de calidad se explican en palabras", () => {
   const r = describeQualityRules(mapping);
   assert.equal(r.mql, "Cuando su oportunidad está en la etapa «Application Meeting» del pipeline «[1]-Conversion Pipeline» o ya pasó a una etapa posterior.");
   assert.equal(r.mqlHelp, "Leads que el equipo llevó a la etapa «Application Meeting» del pipeline o más allá.");
-  assert.match(r.booked, /^Cuando el lead tiene una cita no cancelada.*, tiene la etiqueta «cita agendada» o «llamada agendada» o tiene «sí» en el campo cita_agendada\.$/);
+  assert.equal(
+    r.booked,
+    "Cuando el lead tiene una cita no cancelada en el calendario de GoHighLevel. También cuenta si tiene la etiqueta «cita agendada» o «llamada agendada» o tiene «sí» en el campo cita_agendada."
+  );
+  assert.equal(
+    r.attended,
+    "Cuando su oportunidad está en la etapa «Application Meeting» del pipeline «[1]-Conversion Pipeline» o ya pasó a una etapa posterior. También cuenta si su cita quedó marcada como «Showed» en el calendario."
+  );
   // Con las etapas ya leídas de GHL: nombre real y etapas posteriores con nombre.
   const live = describeQualityRules(mapping, resolveStages(PIPELINES, mapping));
   assert.equal(

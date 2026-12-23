@@ -66,10 +66,18 @@ if (!ghl) {
       if (res.warnings.length) failures++;
       const shown = res.pipeline ? pipelines.filter((p) => p.id === res.pipeline!.id) : pipelines;
       for (const p of shown) {
-        info(`Pipeline «${p.name}» (✓ = cuenta como calificado):`);
-        p.stages.forEach((st, i) => console.log(`      ${i + 1}. ${st.name}${res.mql.ids.includes(st.id) ? "  ✓" : ""}`));
+        info(`Pipeline «${p.name}» (qué cuenta en cada etapa):`);
+        p.stages.forEach((st, i) => {
+          const uses = [
+            res.mql.ids.includes(st.id) && "calificado",
+            res.booked.ids.includes(st.id) && "llamada agendada",
+            res.attended.ids.includes(st.id) && "asistencia",
+          ].filter(Boolean);
+          console.log(`      ${i + 1}. ${st.name}${uses.length ? `  ✓ ${uses.join(" · ")}` : ""}`);
+        });
       }
       if (res.mql.ids.length) ok(`Calificado = etapa ${res.mql.names.map((n) => `«${n}»`).join(", ")}${res.mql.laterNames.length ? " o posterior" : ""}.`);
+      if (res.attended.ids.length) ok(`Asistencia = etapa ${res.attended.names.map((n) => `«${n}»`).join(", ")}${res.attended.laterNames.length ? " o posterior" : ""}.`);
     }
   } catch (error) {
     bad(describeGhlError(error));
